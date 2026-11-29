@@ -3,11 +3,11 @@ import Testing
 
 @testable import DeadSheetsKit
 
-/// Checks the real `seeds.json` and the files the app bundles, which `pnpm xcode` generates.
+/// Checks the real `seeds.json` and the files the app bundles, which `pnpm apple` generates.
 struct BundledCatalogTests {
     let catalog = Catalog.bundled
 
-    static let xcodeDirectory = URL(filePath: #filePath)
+    static let appleDirectory = URL(filePath: #filePath)
         .deletingLastPathComponent()
         .deletingLastPathComponent()
         .deletingLastPathComponent()
@@ -15,7 +15,7 @@ struct BundledCatalogTests {
 
     static func files(in folder: String, withExtension pathExtension: String) -> Set<String> {
         let contents = try? FileManager.default.contentsOfDirectory(
-            atPath: xcodeDirectory.appending(path: folder).path(percentEncoded: false))
+            atPath: appleDirectory.appending(path: folder).path(percentEncoded: false))
         return Set((contents ?? []).filter { $0.hasSuffix(".\(pathExtension)") })
     }
 
@@ -39,7 +39,7 @@ struct BundledCatalogTests {
     @Test func schemaHasAScoreForEverySong() throws {
         let schema = try JSONDecoder().decode(
             [String: String].self,
-            from: Data(contentsOf: Self.xcodeDirectory.appending(path: "Sheets/schema.json"))
+            from: Data(contentsOf: Self.appleDirectory.appending(path: "Sheets/schema.json"))
         )
         let songIDs = Set(catalog.songs.map(\.id))
         #expect(songIDs.subtracting(schema.keys).sorted() == [], "songs without a score")

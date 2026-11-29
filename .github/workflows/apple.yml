@@ -1,4 +1,4 @@
-name: Xcode
+name: Apple
 
 on:
   pull_request:
@@ -22,7 +22,7 @@ jobs:
     name: Changes
     runs-on: ubuntu-latest
     outputs:
-      xcode: ${{ steps.diff.outputs.xcode }}
+      apple: ${{ steps.diff.outputs.apple }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -38,14 +38,14 @@ jobs:
             # A push can add several commits, and the checkout has only the last two.
             git fetch --quiet --depth=1 origin "$base" || true
           fi
-          # Documentation and this workflow don't change the app, so changing only them skips the Xcode jobs.
+          # Documentation and this workflow don't change the app, so changing only them skips the Apple jobs.
           # To test a workflow change, run the workflow manually on its branch.
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            echo "xcode=true" >> "$GITHUB_OUTPUT"
-          elif git diff --name-only "$base" HEAD | grep '^xcode/' | grep -qv '\.md$'; then
-            echo "xcode=true" >> "$GITHUB_OUTPUT"
+            echo "apple=true" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only "$base" HEAD | grep '^apple/' | grep -qv '\.md$'; then
+            echo "apple=true" >> "$GITHUB_OUTPUT"
           else
-            echo "xcode=false" >> "$GITHUB_OUTPUT"
+            echo "apple=false" >> "$GITHUB_OUTPUT"
           fi
 
   # The check for branch rules to require. Jobs skipped because nothing the app uses changed count as passing, so
@@ -64,7 +64,7 @@ jobs:
   build:
     name: Build ${{ matrix.name }}
     needs: changes
-    if: needs.changes.outputs.xcode == 'true'
+    if: needs.changes.outputs.apple == 'true'
     runs-on: xcode-27
     timeout-minutes: 30
     strategy:
@@ -79,7 +79,7 @@ jobs:
             destination: generic/platform=tvOS
     defaults:
       run:
-        working-directory: xcode
+        working-directory: apple
     steps:
       - uses: actions/checkout@v5
       # The UI tests build Debug for the simulators, so this archives for devices, as the TestFlight job does, unsigned.
@@ -107,18 +107,18 @@ jobs:
   test:
     name: Test DeadSheetsKit
     needs: changes
-    if: needs.changes.outputs.xcode == 'true'
+    if: needs.changes.outputs.apple == 'true'
     runs-on: xcode-27
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - name: Test
-        run: swift test --package-path xcode/DeadSheetsKit -Xswiftc -warnings-as-errors
+        run: swift test --package-path apple/DeadSheetsKit -Xswiftc -warnings-as-errors
 
   ui-test:
     name: UI tests (${{ matrix.name }})
     needs: changes
-    if: needs.changes.outputs.xcode == 'true'
+    if: needs.changes.outputs.apple == 'true'
     runs-on: xcode-27
     timeout-minutes: 45
     strategy:
@@ -148,7 +148,7 @@ jobs:
             device: Apple TV 4K (3rd generation)
     defaults:
       run:
-        working-directory: xcode
+        working-directory: apple
     steps:
       - uses: actions/checkout@v5
       - name: Install the simulator runtime
@@ -234,17 +234,17 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: UITests (${{ matrix.name }}).xcresult
-          path: xcode/UITests.xcresult
+          path: apple/UITests.xcresult
 
   format:
     name: Format
     needs: changes
-    if: needs.changes.outputs.xcode == 'true'
+    if: needs.changes.outputs.apple == 'true'
     runs-on: xcode-27
     timeout-minutes: 10
     defaults:
       run:
-        working-directory: xcode
+        working-directory: apple
     steps:
       - uses: actions/checkout@v5
       - name: Lint
@@ -254,7 +254,7 @@ jobs:
     name: TestFlight ${{ matrix.name }}
     needs: [changes, ci]
     if: >-
-      !cancelled() && needs.ci.result == 'success' && needs.changes.outputs.xcode == 'true'
+      !cancelled() && needs.ci.result == 'success' && needs.changes.outputs.apple == 'true'
       && github.ref == 'refs/heads/main'
       && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: xcode-27
@@ -272,7 +272,7 @@ jobs:
             destination: generic/platform=tvOS
     defaults:
       run:
-        working-directory: xcode
+        working-directory: apple
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}

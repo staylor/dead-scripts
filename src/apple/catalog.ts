@@ -5,7 +5,7 @@ import type { PrismaClient, Singer, Writer } from '~/prisma/client/client';
 /** The app's catalog, which is also the database's seed. */
 export const catalogFile = path.join(
   process.cwd(),
-  'xcode',
+  'apple',
   'DeadSheetsKit',
   'Sources',
   'DeadSheetsKit',

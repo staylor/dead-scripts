@@ -1,7 +1,7 @@
+import { catalogFile, exportCatalog } from '~/apple/catalog';
+import { syncSheets } from '~/apple/sheets';
 import { PrismaClient } from '~/prisma/client/client';
 import { saveJSON } from '~/utils';
-import { catalogFile, exportCatalog } from '~/xcode/catalog';
-import { syncSheets } from '~/xcode/sheets';
 
 const prisma = new PrismaClient();
 const catalog = await exportCatalog(prisma);

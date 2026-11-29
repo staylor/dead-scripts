@@ -1,6 +1,6 @@
 import Foundation
 
-/// The shape of `seeds.json`, as written by `src/xcode/generate.ts`.
+/// The shape of `seeds.json`, as written by `src/apple/generate.ts`.
 struct SeedFile: Decodable {
     struct Artist: Decodable {
         let name: String

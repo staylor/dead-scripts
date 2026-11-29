@@ -42,11 +42,11 @@ test('copies scores for different artists without relying on a Grateful Dead fol
 
 test('uses the configured score root when no explicit root is passed', async (t) => {
   const dirs = await fixture({ first: 'configured-score.pdf' });
-  const previous = process.env.XCODE_SCORES_DIR;
-  process.env.XCODE_SCORES_DIR = dirs.scoresDir;
+  const previous = process.env.APPLE_SCORES_DIR;
+  process.env.APPLE_SCORES_DIR = dirs.scoresDir;
   t.after(async () => {
-    if (previous === undefined) delete process.env.XCODE_SCORES_DIR;
-    else process.env.XCODE_SCORES_DIR = previous;
+    if (previous === undefined) delete process.env.APPLE_SCORES_DIR;
+    else process.env.APPLE_SCORES_DIR = previous;
     await rm(dirs.root, { recursive: true, force: true });
   });
   await writeFile(path.join(dirs.scoresDir, 'configured-score.pdf'), 'configured score');

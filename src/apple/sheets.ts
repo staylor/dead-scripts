@@ -16,8 +16,8 @@ interface SheetSong {
 export async function syncSheets(
   songs: SheetSong[],
   {
-    scoresDir = process.env.XCODE_SCORES_DIR || ICLOUD_DIR,
-    sheetsDir = path.join(process.cwd(), 'xcode', 'Sheets'),
+    scoresDir = process.env.APPLE_SCORES_DIR || ICLOUD_DIR,
+    sheetsDir = path.join(process.cwd(), 'apple', 'Sheets'),
   }: { scoresDir?: string; sheetsDir?: string } = {}
 ) {
   const schema: Record<string, string> = JSON.parse(

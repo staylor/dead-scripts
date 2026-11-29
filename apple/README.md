@@ -27,17 +27,17 @@ The scripts in the repository root generate the data from the Prisma database an
 
 ```sh
 pnpm apple-music   # look up Apple Music IDs for albums, artists and singers without one
-pnpm xcode         # write seeds.json, and update the lead sheets from iCloud Drive
+pnpm apple         # write seeds.json, and update the lead sheets from iCloud Drive
 ```
 
-`pnpm xcode` writes:
+`pnpm apple` writes:
 
 - `DeadSheetsKit/Sources/DeadSheetsKit/Resources/seeds.json`: the catalog.
 - `Sheets/pdfs/`: each song's score, named after its `fileName` in the catalog.
 
 Artists, releases and recordings are identified by globally unique, stable slugs; their display names do not have to be unique. Do not rename existing song slugs when adding artists: favorites, setlists and device sync refer to them. Give a new recording an artist- or release-qualified slug when its title is already used.
 
-`Sheets/schema.json` says where each song's score lives in the scores folder, keyed by song slug. Set `XCODE_SCORES_DIR` when running `pnpm xcode` to choose a different root; paths in the schema can include artist folders. The default remains the original Grateful Dead scores folder. A new song needs an entry there, or `pnpm xcode` stops before writing anything. The script only rewrites PDFs whose content changed, and removes sheets for songs that left the catalog. Commit whatever changes under `Sheets/`.
+`Sheets/schema.json` says where each song's score lives in the scores folder, keyed by song slug. Set `APPLE_SCORES_DIR` when running `pnpm apple` to choose a different root; paths in the schema can include artist folders. The default remains the original Grateful Dead scores folder. A new song needs an entry there, or `pnpm apple` stops before writing anything. The script only rewrites PDFs whose content changed, and removes sheets for songs that left the catalog. Commit whatever changes under `Sheets/`.
 
 ## Testing
 
@@ -67,11 +67,11 @@ xcodebuild test -project leadsheets.xcodeproj -scheme leadsheets \
   -destination 'platform=iOS Simulator,name=iPhone Duo'
 ```
 
-CI (`.github/workflows/xcode.yml`) archives macOS, iOS + watchOS and tvOS with Xcode 27.1, as the TestFlight upload does but unsigned, and fails on any warning. It runs the package tests, the UI tests on iPhone and Apple TV simulators with 27 and 26.5 and on iPhone Duo, and the format check, on every change under `xcode/` other than Markdown. On `main`, it then uploads the apps to TestFlight. Changes to the workflows run `actionlint`; to run the Xcode jobs on a change to their workflow, run it manually on the branch.
+CI (`.github/workflows/apple.yml`) archives macOS, iOS + watchOS and tvOS with Xcode 27.1, as the TestFlight upload does but unsigned, and fails on any warning. It runs the package tests, the UI tests on iPhone and Apple TV simulators with 27 and 26.5 and on iPhone Duo, and the format check, on every change under `apple/` other than Markdown. On `main`, it then uploads the apps to TestFlight. Changes to the workflows run `actionlint`; to run the Apple jobs on a change to their workflow, run it manually on the branch.
 
 ## Releasing
 
-Every merge to `main` that changes `xcode/`, other than its Markdown, uploads TestFlight builds for iOS (with the watch app), macOS and tvOS once CI passes. To upload without a change, for example when the 90-day builds expire, run the Xcode workflow from the Actions tab.
+Every merge to `main` that changes `apple/`, other than its Markdown, uploads TestFlight builds for iOS (with the watch app), macOS and tvOS once CI passes. To upload without a change, for example when the 90-day builds expire, run the Apple workflow from the Actions tab.
 
 - The `testflight` environment, which only deploys from `main`, holds an App Store Connect team key with the Admin role: `ASC_KEY` (the contents of the `.p8`), `ASC_KEY_ID` and `ASC_ISSUER_ID`.
 - Archives are signed for development, which needs a registered device for each platform. CI has its own development certificate, `DEVELOPMENT_CERTIFICATE` (a base64 `.p12`) and `DEVELOPMENT_CERTIFICATE_PASSWORD`, which expires on 2027-10-26, after which the TestFlight jobs fail. To replace it, export a new Apple Development certificate as a `.p12` (Xcode → Settings → Accounts → Manage Certificates) and update both secrets.

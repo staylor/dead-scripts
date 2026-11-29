@@ -100,7 +100,7 @@ struct SettingsView: View {
         return "\(marketingVersion) (\(build))"
     }()
 
-    private static let privacyPolicyURL = URL(string: "https://github.com/staylor/dead-scripts/blob/main/xcode/PRIVACY.md")!
+    private static let privacyPolicyURL = URL(string: "https://github.com/staylor/dead-scripts/blob/main/apple/PRIVACY.md")!
     private static let issuesURL = URL(string: "https://github.com/staylor/dead-scripts/issues")!
 
     #if os(macOS)

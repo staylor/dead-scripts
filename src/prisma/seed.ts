@@ -1,6 +1,6 @@
+import { catalogFile, restoreCatalog } from '~/apple/catalog';
 import { PrismaClient } from '~/prisma/client/client';
 import { readJSON } from '~/utils';
-import { catalogFile, restoreCatalog } from '~/xcode/catalog';
 
 const prisma = new PrismaClient();
 try {
