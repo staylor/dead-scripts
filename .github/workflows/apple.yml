@@ -107,7 +107,7 @@ jobs:
   test:
     name: Test DeadSheetsKit
     needs: changes
-    if: needs.changes.outputs.apple == 'true'
+    if: github.event_name != 'push' && needs.changes.outputs.apple == 'true'
     runs-on: xcode-27
     timeout-minutes: 15
     steps:
@@ -118,7 +118,7 @@ jobs:
   ui-test:
     name: UI tests (${{ matrix.name }})
     needs: changes
-    if: needs.changes.outputs.apple == 'true'
+    if: github.event_name != 'push' && needs.changes.outputs.apple == 'true'
     runs-on: xcode-27
     timeout-minutes: 45
     strategy:

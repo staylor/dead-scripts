@@ -67,7 +67,9 @@ xcodebuild test -project leadsheets.xcodeproj -scheme leadsheets \
   -destination 'platform=iOS Simulator,name=iPhone Duo'
 ```
 
-CI (`.github/workflows/apple.yml`) archives macOS, iOS + watchOS and tvOS with Xcode 27.1, as the TestFlight upload does but unsigned, and fails on any warning. It runs the package tests, the UI tests on iPhone and Apple TV simulators with 27 and 26.5 and on iPhone Duo, and the format check, on every change under `apple/` other than Markdown. On `main`, it then uploads the apps to TestFlight. Changes to the workflows run `actionlint`; to run the Apple jobs on a change to their workflow, run it manually on the branch.
+For pull requests that change files under `apple/` other than Markdown, CI checks formatting and creates unsigned archives for macOS, iOS + watchOS and tvOS with Xcode 27.1. Warnings fail the build. CI also runs the package tests and UI tests on iPhone and Apple TV simulators with 27 and 26.5, plus iPhone Duo.
+
+On pushes to `main` with those changes, CI skips the package and UI tests. The format check and unsigned archives still gate TestFlight. Workflow changes run `actionlint`. To run the full Apple workflow manually, select the branch in the Actions tab.
 
 ## Releasing
 
