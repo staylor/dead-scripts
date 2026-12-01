@@ -10,6 +10,7 @@ struct SplitRootView: View {
     @Query private var favorites: [Favorite]
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
     #endif
 
     @SceneStorage("category") private var category: LibraryCategory = .songs
@@ -67,6 +68,9 @@ struct SplitRootView: View {
             path = []
         }
         .onAppear {
+            #if os(iOS)
+            restorePhoneLibrary()
+            #endif
             if selectedSongID != nil {
                 compactColumn = .detail
             }
@@ -82,6 +86,16 @@ struct SplitRootView: View {
             }
         }
         #if os(iOS)
+        .onChange(of: scenePhase) { _, phase in
+            guard usesPhoneResumeState else { return }
+            if phase == .background {
+                var state = ["category": category.rawValue, "filter": songFilter.rawValue]
+                state["song"] = selectedSongID
+                UserDefaults.standard.set(state, forKey: Self.phoneResumeKey)
+            } else if phase == .active {
+                UserDefaults.standard.removeObject(forKey: Self.phoneResumeKey)
+            }
+        }
         .onChange(of: compactColumn) { _, column in
             // Going back to the library on iPhone closes the song, so a relaunch doesn't reopen it.
             if column == .sidebar, horizontalSizeClass == .compact {
@@ -103,6 +117,29 @@ struct SplitRootView: View {
         #endif
     }
 
+    #if os(iOS)
+    // iOS can relaunch the phone app with a fresh scene after background termination.
+    // Multiwindow devices restore each window independently through SceneStorage.
+    private static let phoneResumeKey = "backgroundPhoneLibrary"
+
+    private var usesPhoneResumeState: Bool {
+        UIDevice.current.userInterfaceIdiom == .phone && !UIApplication.shared.supportsMultipleScenes
+    }
+
+    private func restorePhoneLibrary() {
+        guard usesPhoneResumeState,
+            let state = UserDefaults.standard.dictionary(forKey: Self.phoneResumeKey) as? [String: String]
+        else { return }
+        if let restored = state["category"].flatMap(LibraryCategory.init(rawValue:)) {
+            category = restored
+        }
+        if let restored = state["filter"].flatMap(SongFilter.init(rawValue:)) {
+            songFilter = restored
+        }
+        selectedSongID = state["song"].flatMap(catalog.song(id:))?.id
+    }
+    #endif
+
     private var library: some View {
         NavigationStack(path: $path) {
             LibraryList(category: category, searchText: searchText, songFilter: songFilter, selection: songSelection)
@@ -116,7 +153,7 @@ struct SplitRootView: View {
                 }
                 .searchable(
                     text: $searchText, placement: searchPlacement,
-                    prompt: category == .setlists ? "Setlist names" : "Titles, artists, albums, lyrics"
+                    prompt: category == .songs && songFilter == .covers ? LibraryCategory.covers.searchPrompt : category.searchPrompt
                 )
                 .safeAreaBar(edge: .top) {
                     CategoryPicker(selection: $category)
@@ -156,7 +193,6 @@ struct SplitRootView: View {
     private var detail: some View {
         if let song = selectedSongID.flatMap(catalog.song(id:)) {
             SheetView(song: song, navigation: navigation(from: song), sidebarVisibility: $columnVisibility)
-                .id(song.id)
         } else {
             ContentUnavailableView(
                 "Select a Song",

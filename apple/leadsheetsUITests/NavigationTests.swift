@@ -280,7 +280,8 @@ final class NavigationTests: XCTestCase {
     func testLandscapeMovesTheSongButtonsUpAndTheLyricsBesideTheSheet() throws {
         try XCTSkipIf(isIPhoneDuoSimulator, "The iPhone Duo simulator keeps its interface upright when a test turns it.")
         let app = launch()
-        search(for: "ripple", in: app)
+        select("Albums", in: app)
+        open("album-american-beauty", showing: "American Beauty", in: app)
         open("song-ripple", showing: "Ripple", in: app)
         addTeardownBlock {
             await MainActor.run {
@@ -297,6 +298,11 @@ final class NavigationTests: XCTestCase {
         let line = app.staticTexts["If my words did glow with the gold of sunshine"]
         XCTAssertTrue(line.waitForExistence(timeout: 10))
         XCTAssertLessThan(app.textViews.firstMatch.frame.midX, line.frame.minX)
+
+        bar.buttons["Next Song"].tap()
+        XCTAssertTrue(app.staticTexts["Fare you well, my honey"].waitForExistence(timeout: 10))
+        app.buttons["Previous Song"].tap()
+        XCTAssertTrue(line.waitForExistence(timeout: 10))
 
         XCUIDevice.shared.orientation = .portrait
         XCTAssertTrue(app.buttons["Next Song"].waitForExistence(timeout: 10))

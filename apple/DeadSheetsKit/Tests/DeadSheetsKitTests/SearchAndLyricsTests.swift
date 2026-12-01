@@ -22,6 +22,21 @@ struct SearchTests {
         #expect(catalog.covers(matching: "pigpen").map(\.id) == ["big-boss-man"])
     }
 
+    @Test func straightAndSmartApostrophesFindTheSameRecordings() {
+        let query = CatalogSearchQuery("He’s GÓNE")
+        #expect(query.matches(["He's Gone"]))
+        #expect(CatalogSearchQuery("he's").matches(["He’s Gone"]))
+        #expect(catalog.covers(matching: "can’t you").map(\.id) == ["big-boss-man"])
+    }
+
+    @Test func searchingWithinFavoritesPreservesRankAndHandlesMissingSongs() {
+        let favorites: Set<Song.ID> = ["ripple", "friend-of-the-devil", "removed"]
+        #expect(catalog.songs(matching: "", among: favorites).map(\.id) == ["friend-of-the-devil", "ripple"])
+        #expect(catalog.songs(matching: "reno", among: favorites).map(\.id) == ["friend-of-the-devil"])
+        #expect(catalog.songs(matching: "sugaree", among: favorites).isEmpty)
+        #expect(catalog.songs(matching: "", among: []).isEmpty)
+    }
+
     @Test func albumsMatchTheirArtist() {
         #expect(catalog.albums(matching: "jerry").map(\.id) == ["garcia"])
     }

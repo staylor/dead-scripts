@@ -24,7 +24,7 @@ struct SheetView: View {
             sheet
             #if os(iOS)
             if showsLyrics, lyricsPlacement == .beside {
-                LyricsView(song: song)
+                lyrics
                     .frame(width: Self.lyricsWidth)
                     .background(Color(uiColor: .secondarySystemBackground))
             }
@@ -84,13 +84,13 @@ struct SheetView: View {
         .focusedSceneValue(\.songNavigation, navigation)
         .pageTurnerKeys(navigation)
         .keepsScreenOn(keepsScreenOn)
-        .userActivity(SongActivity.type) { activity in
+        .userActivity(SongActivity.type, element: song) { song, activity in
             activity.title = "\(song.title) — \(song.artistName)"
             activity.userInfo = [SongActivity.songIDKey: song.id]
             activity.isEligibleForHandoff = true
         }
         .inspector(isPresented: inspectorIsPresented) {
-            LyricsView(song: song)
+            lyrics
                 .inspectorColumnWidth(min: 240, ideal: Self.lyricsWidth, max: 420)
         }
         #if os(iOS)
@@ -150,7 +150,7 @@ struct SheetView: View {
     }
 
     private var lyricsSheet: some View {
-        LyricsView(song: song)
+        lyrics
             .presentationDetents([.medium, .large])
             .presentationBackgroundInteraction(.enabled(upThrough: .medium))
     }
@@ -199,6 +199,7 @@ struct SheetView: View {
     private var sheet: some View {
         if let url = song.sheetURL {
             PDFKitView(url: url)
+                .id(song.id)
         } else {
             ContentUnavailableView(
                 "Lead Sheet Missing",
@@ -206,6 +207,11 @@ struct SheetView: View {
                 description: Text("“\(song.sheetFileName)” isn’t in this build.")
             )
         }
+    }
+
+    private var lyrics: some View {
+        LyricsView(song: song)
+            .id(song.id)
     }
 
     private var subtitle: String {

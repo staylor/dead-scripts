@@ -32,7 +32,7 @@ apple/
 
 **User data** is favorites and setlists, in a SwiftData store of its own (`UserData.store`). They refer to songs by slug, so a new `seeds.json` never touches them. The models avoid unique constraints and give every property a default, so CloudKit sync could be added later. If the store can't open, the app falls back to an in-memory store instead of crashing.
 
-**Settings and window state** use `@AppStorage` (keep screen on, sync, show lyrics on the Mac) and `@SceneStorage` (category, song filter, open song).
+**Settings and window state** use `@AppStorage` (keep screen on, sync, show lyrics on the Mac) and `@SceneStorage` (category, song filter, open song). A single-window iPhone also saves the category, filter and song when it enters the background, so it can resume if iOS creates a fresh scene.
 
 ## Navigation
 
@@ -45,7 +45,9 @@ iPhone, iPad and Mac share `SplitRootView`, a two-column `NavigationSplitView`:
 - Previous and Next follow the list the song was opened from (`openedFromSongs`), so a setlist plays in order. Pedals that send arrow keys do the same, through key commands on iOS and `onKeyPress` on the Mac.
 - `SongCommands` builds the Song menu from focused values, so it acts on the frontmost window.
 
-tvOS uses `TVRootView`: a tab per category, plus the system search tab. Albums are a grid of covers, and artists, singers and writers grids of round photos, which open `TVRouteScreen`, the artwork beside the songs. Songs push `TVSheetScreen`. It puts the lead sheet beside the lyrics; the remote scrolls whichever has focus, pressing zooms the sheet in two steps, and Back zooms out before it leaves. `ZoomableSheet` draws the PDF with Core Graphics in tiles, because tvOS has no PDFKit, so it stays sharp at every zoom. The watch shows the song list and lyrics, and opens the song chosen on the iPhone.
+On tvOS, `TVRootView` uses a native tab bar for the categories and Search. Each tab hosts a SwiftUI navigation stack inside a UIKit view so the system can insert its transition snapshot. Albums are a grid of covers, and artists, singers and writers have grids of round photos. Each opens `TVRouteScreen` with the artwork beside the songs.
+
+Songs open `TVSheetScreen` with the tab bar hidden and the remote controls below the score and lyrics. The remote scrolls whichever has focus, pressing zooms the score in two steps, and Back returns to the same verse. `ZoomableSheet` lays out every PDF page in one scrollable column. Core Graphics draws the visible tiles at the current resolution and respects each page’s crop and rotation. The watch shows the song list and lyrics, and opens the song chosen on the iPhone.
 
 ## Services
 

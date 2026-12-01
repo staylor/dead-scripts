@@ -85,8 +85,10 @@ private struct SongPicker: View {
 
     var body: some View {
         NavigationStack {
-            List(catalog.songs(matching: searchText)) { song in
-                let isAdded = setlist.songIDs.contains(song.id)
+            let songs = catalog.songs(matching: searchText)
+            let addedIDs = Set(setlist.songIDs)
+            List(songs) { song in
+                let isAdded = addedIDs.contains(song.id)
                 Button {
                     if isAdded {
                         setlist.songIDs.removeAll { $0 == song.id }
@@ -106,7 +108,8 @@ private struct SongPicker: View {
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(isAdded ? .isSelected : [])
             }
-            .searchable(text: $searchText, prompt: "Titles, artists, albums, lyrics")
+            .emptyState(isEmpty: songs.isEmpty, category: .songs, searchText: searchText)
+            .searchable(text: $searchText, prompt: LibraryCategory.songs.searchPrompt)
             .navigationTitle("Add Songs")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

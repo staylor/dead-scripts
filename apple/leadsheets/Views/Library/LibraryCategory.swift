@@ -30,6 +30,18 @@ enum LibraryCategory: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
+    var searchPrompt: String {
+        switch self {
+        case .songs: "Titles, artists, albums, lyrics"
+        case .covers: "Titles, artists, albums, singers, lyrics"
+        case .albums: "Album titles or artists"
+        case .artists: "Artist names"
+        case .singers: "Singer names"
+        case .writers: "Writer names or roles"
+        case .setlists: "Setlist names"
+        }
+    }
+
     var systemImage: String {
         switch self {
         case .songs: "music.note.list"
