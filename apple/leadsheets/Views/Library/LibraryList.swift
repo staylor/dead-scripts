@@ -21,7 +21,7 @@ struct LibraryList: View {
             SongList(songs: songs, selection: $selection)
                 .overlay {
                     if songs.isEmpty {
-                        if !searchText.isEmpty {
+                        if !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                             ContentUnavailableView.search(text: searchText)
                         } else if songFilter == .favorites {
                             ContentUnavailableView(
@@ -74,11 +74,11 @@ struct LibraryList: View {
 }
 
 extension Catalog {
-    func songs(matching query: String, filter: SongFilter, favoriteIDs: Set<Song.ID>) -> [Song] {
+    func songs(matching query: String, filter: SongFilter, favoriteIDs: @autoclosure () -> Set<Song.ID>) -> [Song] {
         switch filter {
         case .all: songs(matching: query)
         case .covers: covers(matching: query)
-        case .favorites: songs(matching: query).filter { favoriteIDs.contains($0.id) }
+        case .favorites: songs(matching: query, among: favoriteIDs())
         }
     }
 }
@@ -154,10 +154,10 @@ struct CategoryPicker: View {
 }
 
 extension View {
-    fileprivate func emptyState(isEmpty: Bool, category: LibraryCategory, searchText: String) -> some View {
+    func emptyState(isEmpty: Bool, category: LibraryCategory, searchText: String) -> some View {
         overlay {
             if isEmpty {
-                if searchText.isEmpty {
+                if searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     ContentUnavailableView("No \(category.title)", systemImage: category.systemImage)
                 } else {
                     ContentUnavailableView.search(text: searchText)

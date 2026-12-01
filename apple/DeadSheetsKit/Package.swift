@@ -15,7 +15,8 @@ let package = Package(
         ),
         .testTarget(
             name: "DeadSheetsKitTests",
-            dependencies: ["DeadSheetsKit"]
+            dependencies: ["DeadSheetsKit"],
+            resources: [.copy("Resources/MixedPageSizes.pdf")]
         ),
     ]
 )

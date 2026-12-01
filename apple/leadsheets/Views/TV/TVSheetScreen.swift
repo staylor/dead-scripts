@@ -9,45 +9,35 @@ struct TVSheetScreen: View {
 
     @State private var zoom = SheetZoom.fit
     @State private var viewport = SheetViewport()
-    @State private var hint: SheetZoom? = .fit
     @State private var playbackFailure: PlaybackFailure?
     @FocusState private var focus: SheetFocus?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let player = MusicPlayerService.shared
 
-    private var paragraphs: [[String]] {
-        song.lyricParagraphs
-    }
-
     var body: some View {
-        HStack(alignment: .top, spacing: 48) {
-            sheet
-            if zoom == .fit {
-                LyricsPanel(song: song, paragraphs: paragraphs, isPlaying: isPlaying, focus: $focus)
+        VStack(spacing: 24) {
+            HStack(spacing: zoom == .fit ? 36 : 0) {
+                sheet
+                // Keep the scroll view at reading width while the panel closes, so Back returns to the same verse.
+                LyricsPanel(song: song, focus: $focus)
                     .frame(width: 640)
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .frame(width: zoom == .fit ? 640 : 0, alignment: .leading)
+                    .clipped()
+                    .opacity(zoom == .fit ? 1 : 0)
+                    .disabled(zoom != .fit)
+                    .accessibilityHidden(zoom != .fit)
             }
+            remoteGuide
         }
-        .animation(.smooth(duration: 0.4), value: zoom)
-        // The tab bar is hidden, but its space stays in the safe area; keep only the 60-point overscan margin.
+        // Keep the score at the overscan margin as the tab bar slides away.
         .padding(.top, 60)
         .ignoresSafeArea(.container, edges: .top)
-        .overlay(alignment: .bottom) {
-            if let hint {
-                Text(hintText(for: hint))
-                    .font(.callout)
-                    .padding(.horizontal, 36)
-                    .padding(.vertical, 18)
-                    .glassEffect(in: .capsule)
-                    .transition(.opacity)
-            }
-        }
-        .animation(.smooth, value: hint)
         .background {
             Backdrop(song: song)
         }
         .environment(\.colorScheme, .dark)
-        .toolbar(.hidden, for: .tabBar, .navigationBar)
+        .toolbar(.hidden, for: .navigationBar)
         .defaultFocus($focus, .sheet)
         .onExitCommand(perform: zoom.previous.map { previous in { setZoom(previous) } })
         .onPlayPauseCommand(perform: togglePlayback)
@@ -56,27 +46,23 @@ struct TVSheetScreen: View {
         } message: { failure in
             Text(failure.failureReason ?? "")
         }
-        .onChange(of: focus) { _, focus in
-            if case .stanza = focus {
-                hint = nil
-            }
-        }
-        .task(id: hint) {
-            guard hint != nil else { return }
-            try? await Task.sleep(for: .seconds(4))
-            hint = nil
-        }
         .keepsScreenOn()
     }
 
     @ViewBuilder
     private var sheet: some View {
         if let url = song.sheetURL {
-            ZoomableSheet(url: url, zoom: zoom, viewport: viewport)
+            ZoomableSheet(url: url, magnification: zoom == .close ? 2 : 1, viewport: viewport)
                 .clipShape(.rect(cornerRadius: 24))
                 .shadow(color: .black.opacity(0.5), radius: 30, y: 12)
-                .opacity(focus == .sheet || focus == nil ? 1 : 0.5)
-                .animation(.smooth(duration: 0.2), value: focus)
+                .overlay {
+                    if zoom == .fit, focus == .sheet {
+                        RoundedRectangle(cornerRadius: 29)
+                            .strokeBorder(.white.opacity(0.8), lineWidth: 3)
+                            .padding(-6)
+                            .allowsHitTesting(false)
+                    }
+                }
                 .focusable()
                 .focused($focus, equals: .sheet)
                 .focusEffectDisabled()
@@ -102,8 +88,49 @@ struct TVSheetScreen: View {
         }
     }
 
-    private func hintText(for zoom: SheetZoom) -> String {
-        zoom == .fit && song.appleMusicID != nil ? "\(zoom.hint)  ·  Play/Pause plays the song" : zoom.hint
+    /// Kept outside the score so the remote controls never cover a staff or a lyric line.
+    private var remoteGuide: some View {
+        let readingLyrics = if case .stanza = focus { true } else { false }
+        return HStack(spacing: 36) {
+            if zoom == .fit {
+                Label(readingLyrics ? "Lyrics" : "Lead sheet", systemImage: readingLyrics ? "text.quote" : "music.note.list")
+                    .fontWeight(.semibold)
+            } else {
+                Text(song.title)
+                    .fontWeight(.semibold)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Text(zoom.name)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 16)
+            Group {
+                if readingLyrics {
+                    Label("Lead sheet", systemImage: "arrow.left")
+                } else {
+                    if zoom == .fit, !song.lyrics.isEmpty {
+                        Label("Lyrics", systemImage: "arrow.right")
+                    }
+                    if zoom != .fit {
+                        Label("Zoom out", systemImage: "chevron.backward.circle")
+                    }
+                    Label(
+                        zoom == .close ? "Press to fit" : "Press to zoom",
+                        systemImage: zoom == .close ? "minus.magnifyingglass" : "plus.magnifyingglass")
+                }
+                Label(
+                    zoom == .close ? "Pan" : "Scroll",
+                    systemImage: zoom == .close ? "arrow.up.and.down.and.arrow.left.and.right" : "arrow.up.and.down")
+                if song.appleMusicID != nil {
+                    Label(isPlaying ? "Pause" : "Play", systemImage: "playpause.fill")
+                }
+            }
+            .foregroundStyle(.white.opacity(0.8))
+            .fixedSize()
+        }
+        .font(.callout)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("remote-guide")
     }
 
     private var isPlaying: Bool {
@@ -137,8 +164,9 @@ struct TVSheetScreen: View {
     }
 
     private func setZoom(_ newZoom: SheetZoom) {
-        zoom = newZoom
-        hint = newZoom
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) {
+            zoom = newZoom
+        }
     }
 }
 
@@ -168,65 +196,62 @@ extension SheetZoom {
 /// The lyrics, a stanza at a time: moving through them scrolls the panel, and the one in focus stands out.
 private struct LyricsPanel: View {
     let song: Song
-    let paragraphs: [[String]]
-    let isPlaying: Bool
     let focus: FocusState<SheetFocus?>.Binding
 
     var body: some View {
-        let isReading = if case .stanza = focus.wrappedValue { true } else { false }
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(song.title)
-                        .font(.title3)
-                        .bold()
-                    Group {
-                        Text(song.artistName)
+        let paragraphs = song.lyricParagraphs
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(song.title)
+                    .font(.title3.bold())
+                    .accessibilityAddTraits(.isHeader)
+                Text(song.artistAndAlbum)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(32)
+            Divider()
+                .padding(.horizontal, 32)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text(song.creditsText)
                         if let singer = song.singer {
                             Text("Sung by \(singer.name)")
                         }
                     }
-                    .font(.callout)
+                    .font(.caption)
                     .foregroundStyle(.secondary)
-                    if isPlaying {
-                        Label("Playing in Apple Music", systemImage: "speaker.wave.2.fill")
-                            .symbolEffect(.variableColor.iterative)
-                            .font(.callout)
-                            .padding(.top, 6)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 12)
+                    if paragraphs.isEmpty {
+                        Text("No Lyrics")
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 20)
+                    }
+                    ForEach(paragraphs.indices, id: \.self) { index in
+                        Stanza(lines: paragraphs[index], isFocused: focus.wrappedValue == .stanza(index))
+                            .focusable()
+                            .focused(focus, equals: .stanza(index))
+                            .focusEffectDisabled()
+                            .accessibilityIdentifier("stanza-\(index)")
                     }
                 }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 16)
-
-                if paragraphs.isEmpty {
-                    Text("No lyrics")
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 24)
-                }
-                ForEach(paragraphs.indices, id: \.self) { index in
-                    let isFocused = focus.wrappedValue == .stanza(index)
-                    Stanza(lines: paragraphs[index], isFocused: isFocused)
-                        .opacity(isReading && !isFocused ? 0.45 : 1)
-                        .focusable()
-                        .focused(focus, equals: .stanza(index))
-                        .focusEffectDisabled()
-                        .accessibilityIdentifier("stanza-\(index)")
-                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 24)
+                .padding(.horizontal, 12)
             }
-            .padding(.vertical, 36)
-            .padding(.horizontal, 16)
         }
-        .clipShape(.rect(cornerRadius: 40))
-        .glassEffect(in: .rect(cornerRadius: 40))
-        .opacity(focus.wrappedValue == .sheet ? 0.75 : 1)
-        .animation(.smooth(duration: 0.2), value: focus.wrappedValue)
+        .clipShape(.rect(cornerRadius: 24))
+        .glassEffect(in: .rect(cornerRadius: 24))
     }
 }
 
 private struct Stanza: View {
     let lines: [String]
     let isFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -236,9 +261,11 @@ private struct Stanza: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 24)
+        .padding(.horizontal, 20)
         .padding(.vertical, 16)
-        .background(.white.opacity(isFocused ? 0.16 : 0), in: .rect(cornerRadius: 22))
+        .foregroundStyle(isFocused ? Color.black : .white)
+        .background(isFocused ? Color.white : .clear, in: .rect(cornerRadius: 16))
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: isFocused)
         .accessibilityElement(children: .combine)
     }
 }
@@ -249,7 +276,8 @@ private struct Backdrop: View {
 
     var body: some View {
         ZStack {
-            Color.black
+            LinearGradient(colors: [.accentColor.opacity(0.15), .black], startPoint: .topTrailing, endPoint: .bottomLeading)
+                .background(.black)
             TVArtwork(appleMusicID: song.albumAppleMusicID, placeholder: nil)
                 .blur(radius: 80)
                 .opacity(0.55)

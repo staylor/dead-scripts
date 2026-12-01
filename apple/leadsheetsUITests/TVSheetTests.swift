@@ -21,7 +21,11 @@ final class TVSheetTests: XCTestCase {
         let sheet = element("sheet", in: app)
         XCTAssertTrue(sheet.waitForExistence(timeout: 10))
         waitForFocus(on: sheet)
+        XCTAssertFalse(app.buttons["Albums"].isHittable)
         XCTAssertEqual(sheet.value as? String, "Beside the lyrics")
+        let guide = element("remote-guide", in: app)
+        XCTAssertTrue(guide.exists)
+        XCTAssertGreaterThanOrEqual(guide.frame.minY, sheet.frame.maxY)
         attachScreenshot("Sheet", of: app)
         remote.press(.down)
         remote.press(.down)
@@ -30,13 +34,18 @@ final class TVSheetTests: XCTestCase {
         // The focus engine picks the stanza beside the middle of the sheet.
         remote.press(.right)
         let stanza = focusedStanza(in: app)
-        press(.down, untilFocusIsOn: element("stanza-\(stanza + 1)", in: app))
+        for offset in 1...3 {
+            press(.down, untilFocusIsOn: element("stanza-\(stanza + offset)", in: app))
+        }
+        let verse = element("stanza-\(stanza + 3)", in: app)
         attachScreenshot("Lyrics", of: app)
 
         press(.left, untilFocusIsOn: sheet)
+        let verseTop = verse.frame.minY
         remote.press(.select)
         waitForValue("Full width", of: sheet)
         XCTAssertFalse(element("stanza-0", in: app).exists)
+        XCTAssertGreaterThanOrEqual(guide.frame.minY, sheet.frame.maxY)
         attachScreenshot("Full width", of: app)
 
         remote.press(.select)
@@ -49,9 +58,23 @@ final class TVSheetTests: XCTestCase {
         waitForValue("Full width", of: sheet)
         remote.press(.menu)
         waitForValue("Beside the lyrics", of: sheet)
-        XCTAssertTrue(element("stanza-0", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(verse.waitForExistence(timeout: 5))
+        XCTAssertEqual(verse.frame.minY, verseTop, accuracy: 4)
         remote.press(.menu)
         XCTAssertTrue(row.waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    func testSearchTabShowsTheSearchField() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-inMemoryUserData", "-noArtwork"]
+        app.launch()
+        XCTAssertTrue(element("song-alabama-getaway", in: app).waitForExistence(timeout: 10))
+        for title in ["Albums", "Artists", "Singers", "Writers", "Covers", "Search"] {
+            press(.right, untilFocusIsOn: app.buttons[title])
+        }
+        XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 10))
+        attachScreenshot("Search", of: app)
     }
 
     @MainActor

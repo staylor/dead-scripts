@@ -1,4 +1,5 @@
 #if os(tvOS)
+import DeadSheetsKit
 import QuartzCore
 import SwiftUI
 import UIKit
@@ -27,10 +28,6 @@ enum SheetZoom: CaseIterable {
         case .close: .fill
         }
     }
-
-    fileprivate var scale: CGFloat {
-        self == .close ? 2 : 1
-    }
 }
 
 /// Lets the screen move the sheet in the steps the remote asks for.
@@ -43,9 +40,24 @@ final class SheetViewport {
 }
 
 /// A lead sheet drawn from its PDF, sharp at every zoom level.
-struct ZoomableSheet: UIViewRepresentable {
+struct ZoomableSheet: View, Animatable {
     let url: URL
-    let zoom: SheetZoom
+    var magnification: CGFloat
+    let viewport: SheetViewport
+
+    var animatableData: CGFloat {
+        get { magnification }
+        set { magnification = newValue }
+    }
+
+    var body: some View {
+        SheetRepresentable(url: url, magnification: magnification, viewport: viewport)
+    }
+}
+
+private struct SheetRepresentable: UIViewRepresentable {
+    let url: URL
+    let magnification: CGFloat
     let viewport: SheetViewport
 
     func makeUIView(context: Context) -> SheetScrollView {
@@ -55,37 +67,36 @@ struct ZoomableSheet: UIViewRepresentable {
     }
 
     func updateUIView(_ view: SheetScrollView, context: Context) {
-        view.setZoom(zoom)
+        view.magnification = magnification
     }
 }
 
 final class SheetScrollView: UIScrollView, UIScrollViewDelegate {
-    private let pageView = UIView()
+    private let documentView = UIView()
     private let tiledLayer = CATiledLayer()
-    private let drawer: PDFPageDrawer?
-    private let pageSize: CGSize
-    private var zoom = SheetZoom.fit
+    private let drawer: SheetTileDrawer?
+    var magnification: CGFloat = 1 {
+        didSet {
+            if magnification != oldValue { setNeedsLayout() }
+        }
+    }
     private var laidOutWidth: CGFloat = 0
 
     init(url: URL) {
-        let page = CGPDFDocument(url as CFURL)?.page(at: 1)
-        pageSize = page?.getBoxRect(.cropBox).size ?? CGSize(width: 612, height: 792)
-        drawer = page.map(PDFPageDrawer.init)
+        let sheet = CGPDFDocument(url as CFURL).flatMap(SheetPDFDocument.init)
+        drawer = sheet.map(SheetTileDrawer.init)
         super.init(frame: .zero)
 
         delegate = self
         contentInsetAdjustmentBehavior = .never
-        minimumZoomScale = 1
-        maximumZoomScale = SheetZoom.close.scale
-        bouncesZoom = false
-
-        pageView.backgroundColor = .white
-        addSubview(pageView)
+        documentView.frame = CGRect(origin: .zero, size: sheet?.size ?? .zero)
+        documentView.backgroundColor = .white
+        addSubview(documentView)
+        contentSize = documentView.bounds.size
+        tiledLayer.frame = documentView.bounds
         tiledLayer.delegate = drawer
         tiledLayer.tileSize = CGSize(width: 512, height: 512)
-        // Detail for the closest zoom on a 4K screen: 2 for the zoom, times 2 for the screen.
-        tiledLayer.levelsOfDetailBias = 2
-        pageView.layer.addSublayer(tiledLayer)
+        documentView.layer.addSublayer(tiledLayer)
     }
 
     required init?(coder: NSCoder) {
@@ -94,40 +105,31 @@ final class SheetScrollView: UIScrollView, UIScrollViewDelegate {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
+        let columnWidth = documentView.bounds.width
+        guard let window, window.bounds.width > 0, columnWidth > 0 else { return }
         tiledLayer.contentsScale = traitCollection.displayScale
+        tiledLayer.levelsOfDetailBias = max(0, Int(ceil(log2(window.bounds.width * 2 / columnWidth))))
     }
 
-    /// The page is as wide as the view; the view widens when the lyrics make way for the sheet.
+    /// Keep tiles in PDF coordinates. Both the widening column and the close-up use the same animated scale,
+    /// so moving the lyrics away doesn't invalidate every tile or start a second zoom animation.
     override func layoutSubviews() {
         super.layoutSubviews()
         let width = bounds.width
-        guard width > 0, abs(width - laidOutWidth) > 0.5 else { return }
+        let columnWidth = documentView.bounds.width
+        guard width > 0, columnWidth > 0 else { return }
+        let scale = width * magnification / columnWidth
+        guard width != laidOutWidth || abs(scale - zoomScale) > 0.0001 else { return }
 
-        let topFraction = contentSize.height > 0 ? contentOffset.y / contentSize.height : 0
-        let scale = zoomScale
+        // On a width change keep the same staff at the top. Within the full-width view, zoom about its center.
+        let anchorY = width == laidOutWidth ? bounds.height / 2 : 0
+        let centerX = (contentOffset.x + laidOutWidth / 2) / zoomScale
+        let anchor = (contentOffset.y + anchorY) / zoomScale
         laidOutWidth = width
-        zoomScale = 1
-        pageView.frame = CGRect(x: 0, y: 0, width: width, height: width * pageSize.height / pageSize.width)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        tiledLayer.frame = pageView.bounds
-        CATransaction.commit()
-        tiledLayer.setNeedsDisplay()
-        contentSize = pageView.frame.size
+        minimumZoomScale = min(minimumZoomScale, scale)
+        maximumZoomScale = max(maximumZoomScale, scale)
         zoomScale = scale
-        contentOffset = clamped(CGPoint(x: contentOffset.x, y: topFraction * contentSize.height))
-    }
-
-    func setZoom(_ newZoom: SheetZoom) {
-        guard newZoom != zoom else { return }
-        zoom = newZoom
-        let scale = newZoom.scale
-        guard scale != zoomScale else { return }
-        // Zoom around the middle of what's on screen.
-        let center = CGPoint(x: bounds.midX / zoomScale, y: bounds.midY / zoomScale)
-        let size = CGSize(width: bounds.width / scale, height: bounds.height / scale)
-        let origin = CGPoint(x: center.x - size.width / 2, y: center.y - size.height / 2)
-        zoom(to: CGRect(origin: origin, size: size), animated: true)
+        contentOffset = clamped(CGPoint(x: centerX * scale - width / 2, y: anchor * scale - anchorY))
     }
 
     func scroll(_ direction: MoveCommandDirection) {
@@ -139,7 +141,7 @@ final class SheetScrollView: UIScrollView, UIScrollViewDelegate {
         case .right: offset.x += bounds.width * 0.6
         @unknown default: return
         }
-        setContentOffset(clamped(offset), animated: true)
+        setContentOffset(clamped(offset), animated: !UIAccessibility.isReduceMotionEnabled)
     }
 
     private func clamped(_ point: CGPoint) -> CGPoint {
@@ -150,28 +152,22 @@ final class SheetScrollView: UIScrollView, UIScrollViewDelegate {
     }
 
     func viewForZooming(in scrollView: UIScrollView) -> UIView? {
-        pageView
+        documentView
     }
 }
 
-/// Draws the tiles of the page. CATiledLayer calls this on background threads, so it's kept off the main actor.
-nonisolated private final class PDFPageDrawer: NSObject, CALayerDelegate {
-    private let page: CGPDFPage
-    private let box: CGRect
+/// CATiledLayer calls its delegate on background threads.
+nonisolated private final class SheetTileDrawer: NSObject, CALayerDelegate {
+    private let sheet: SheetPDFDocument
+    private let lock = NSLock()
 
-    init(page: CGPDFPage) {
-        self.page = page
-        box = page.getBoxRect(.cropBox)
+    init(sheet: SheetPDFDocument) {
+        self.sheet = sheet
     }
 
     func draw(_ layer: CALayer, in context: CGContext) {
-        let bounds = layer.bounds
-        context.setFillColor(CGColor(gray: 1, alpha: 1))
-        context.fill(context.boundingBoxOfClipPath)
-        context.translateBy(x: 0, y: bounds.height)
-        context.scaleBy(x: bounds.width / box.width, y: -bounds.height / box.height)
-        context.translateBy(x: -box.minX, y: -box.minY)
-        context.drawPDFPage(page)
+        // Multiple tiles can arrive at once. Core Graphics requires exclusive access to the PDF document.
+        lock.withLock { sheet.draw(in: context) }
     }
 }
 #endif

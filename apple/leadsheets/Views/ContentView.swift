@@ -15,6 +15,7 @@ struct ContentView: View {
     @ViewBuilder private var root: some View {
         #if os(tvOS)
         TVRootView()
+            .ignoresSafeArea()
         #else
         SplitRootView()
         #endif
