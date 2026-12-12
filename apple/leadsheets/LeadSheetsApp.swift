@@ -27,7 +27,6 @@ struct LeadSheetsApp: App {
         #endif
 
         #if os(iOS) || os(macOS)
-        _ = CloudSyncManager.shared
         Task {
             await SongIndex.update()
         }
@@ -60,6 +59,14 @@ struct LeadSheetsApp: App {
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(
         _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        CloudSyncManager.shared.applicationDidFinishLaunching()
+        return true
+    }
+
+    func application(
+        _ application: UIApplication,
         didReceiveRemoteNotification userInfo: [AnyHashable: Any]
     ) async -> UIBackgroundFetchResult {
         switch await CloudSyncManager.shared.handleRemoteNotification(userInfo: userInfo) {
@@ -86,6 +93,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
 #if os(macOS)
 final class MacAppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        CloudSyncManager.shared.applicationDidFinishLaunching()
+    }
+
     func application(_ application: NSApplication, didReceiveRemoteNotification userInfo: [String: Any]) {
         Task {
             await CloudSyncManager.shared.handleRemoteNotification(userInfo: userInfo)

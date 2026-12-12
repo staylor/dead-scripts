@@ -12,7 +12,7 @@ public final class WatchConnectivityManager: NSObject {
 
     /// The song most recently selected on the paired device. Selecting the same song again is a new selection.
     public private(set) var selection: Selection?
-    private let history = WatchSelectionHistory(defaults: .standard)
+    private let history: WatchSelectionHistory
     @ObservationIgnored private var pendingSelection: Selection?
 
     public struct Selection: Equatable, Sendable {
@@ -21,6 +21,11 @@ public final class WatchConnectivityManager: NSObject {
     }
 
     override private init() {
+        #if os(watchOS)
+        history = WatchSelectionHistory(defaults: .standard, restoresAfterRelaunch: true)
+        #else
+        history = WatchSelectionHistory(defaults: .standard, restoresAfterRelaunch: false)
+        #endif
         super.init()
         guard WCSession.isSupported() else { return }
         WCSession.default.delegate = self
