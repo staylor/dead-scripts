@@ -64,7 +64,7 @@ Songs open `TVSheetScreen` with the tab bar hidden and the remote controls below
 | Sheet | PDFKit | PDFKit | Core Graphics tiles, zoomed with the remote | — | — |
 | Lyrics | Sheet with detents, side panel in landscape | Inspector | Side panel | Scroll view | — |
 | Setlists, favorites | Yes | Yes | — | — | — |
-| Playback | Apple Music | Apple Music | — | — | Apple Music |
+| Playback | Apple Music | Apple Music | Apple Music | — | Apple Music |
 | Follows another device | CloudKit, watch | CloudKit, Handoff | — | iPhone | — |
 
 CarPlay shows whole song and album lists rather than paging them: [some cars cut lists to 12 items while driving](https://developer.apple.com/download/files/CarPlay-Developer-Guide.pdf), and iOS applies that limit. Song sections follow the library’s title order and file accented titles under their base letter; a list with more initials than `CPListTemplate.maximumSectionCount` is shown without sections.

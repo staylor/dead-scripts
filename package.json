@@ -7,30 +7,20 @@
   "scripts": {
     "postinstall": "prisma generate",
     "test": "tsx --test src/**/*.test.ts",
-    "lint": "oxlint && oxfmt --check",
+    "lint": "oxlint --deny-warnings && oxfmt --check",
     "lint-fix": "oxlint --fix && oxfmt",
-    "lyrics": "tsx src/lyrics/generate.ts",
-    "real-book": "tsx src/real-book/generate.ts",
     "apple": "tsx src/apple/generate.ts",
     "apple-music": "tsx src/apple-music/search.ts"
   },
   "dependencies": {
-    "@dotenvx/dotenvx": "1.51.1",
-    "@prisma/client": "6.19.0",
-    "docx": "9.5.1",
-    "jsdom": "26.1.0",
-    "jsonwebtoken": "9.0.2",
-    "pdf-lib": "1.17.1",
-    "puppeteer": "24.15.0",
-    "slugify": "1.6.6",
-    "tsx": "4.20.3"
+    "@prisma/client": "6.19.3"
   },
   "devDependencies": {
-    "@types/jsdom": "21.1.7",
-    "@types/jsonwebtoken": "9.0.10",
+    "@types/node": "24.19.5",
     "@wonderboymusic/oxc-config": "2.0.0",
     "oxfmt": "0.76.0",
     "oxlint": "1.91.0",
-    "prisma": "6.19.0"
+    "prisma": "6.19.3",
+    "tsx": "4.20.3"
   }
 }

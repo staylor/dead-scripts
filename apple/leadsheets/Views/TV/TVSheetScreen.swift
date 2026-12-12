@@ -146,14 +146,14 @@ struct TVSheetScreen: View {
 
     /// tvOS has no subscription offer, so someone without Apple Music is told they need it.
     private func togglePlayback() {
-        guard let appleMusicID = song.appleMusicID else { return }
+        guard let appleMusicID = song.appleMusicID, !player.isLoadingSong(appleMusicID) else { return }
         if isPlaying {
             player.pause()
             return
         }
         Task {
             switch await player.start(appleMusicID: appleMusicID, title: song.title) {
-            case .playing:
+            case .playing, .superseded:
                 break
             case .needsSubscription:
                 playbackFailure = PlaybackFailure(songTitle: song.title, appleMusicID: appleMusicID, reason: .noSubscription)

@@ -103,10 +103,12 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             switch await MusicPlayerService.shared.start(appleMusicID: appleMusicID, title: song.title) {
             case .playing:
                 showNowPlaying()
+            case .superseded:
+                break
             case .needsSubscription:
                 showAlert("Playing songs requires an Apple Music subscription.")
             case .failed(let failure):
-                showAlert(failure.errorDescription ?? "Couldn’t play “\(song.title)”.")
+                showAlert(failure.failureReason ?? failure.errorDescription ?? "Couldn’t play “\(song.title)”.")
             }
         }
     }

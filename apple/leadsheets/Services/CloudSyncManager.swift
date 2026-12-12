@@ -12,7 +12,7 @@ import AppKit
 
 /// Shares the selected song between devices on the same iCloud account through a single CloudKit record.
 ///
-/// Nothing touches CloudKit until sync is turned on. While the app is active it polls the record,
+/// Nothing touches CloudKit or APNs until sync is turned on. While the app is active it polls the record,
 /// because CloudKit's silent pushes arrive too late to follow along; in the background it relies on
 /// a query subscription.
 @Observable
@@ -32,8 +32,11 @@ final class CloudSyncManager {
             guard isEnabled != oldValue else { return }
             UserDefaults.standard.set(isEnabled, forKey: DefaultsKey.enabled)
             if isEnabled {
+                registerForRemoteNotifications()
                 Task { await saveSubscription() }
             } else {
+                sendTask?.cancel()
+                sendTask = nil
                 Task { await deleteSubscription() }
             }
             updatePolling()
@@ -41,7 +44,9 @@ final class CloudSyncManager {
     }
 
     @ObservationIgnored private var isAppActive = false
+    @ObservationIgnored private var latestDate: Date = .distantPast
     @ObservationIgnored private var pollTask: Task<Void, Never>?
+    @ObservationIgnored private var sendTask: Task<Void, Never>?
 
     private static let pollInterval: Duration = .seconds(3)
     private static let errorBackoff: Duration = .seconds(30)
@@ -77,9 +82,11 @@ final class CloudSyncManager {
 
     private init() {
         #if os(iOS)
+        isAppActive = UIApplication.shared.applicationState == .active
         let didBecomeActive = UIApplication.didBecomeActiveNotification
         let willResignActive = UIApplication.willResignActiveNotification
         #elseif os(macOS)
+        isAppActive = NSApplication.shared.isActive
         let didBecomeActive = NSApplication.didBecomeActiveNotification
         let willResignActive = NSApplication.willResignActiveNotification
         #endif
@@ -98,7 +105,9 @@ final class CloudSyncManager {
         }
 
         if isEnabled {
+            registerForRemoteNotifications()
             Task { await saveSubscription() }
+            updatePolling()
         }
     }
 
@@ -113,26 +122,53 @@ final class CloudSyncManager {
 
     func sendSelectedSong(id: Song.ID) {
         guard isEnabled else { return }
-        Task {
+        let now = Date()
+        latestDate = max(latestDate, now)
+        sendTask?.cancel()
+        sendTask = Task {
             do {
                 let record = try await existingRecord() ?? CKRecord(recordType: Self.recordType, recordID: Self.recordID)
-                record[Field.slug] = id
-                record[Field.sender] = deviceID
-                record[Field.timestamp] = Date()
-                _ = try await database.save(record)
+                try Task.checkCancellation()
+                populate(record, songID: id, timestamp: now)
+                do {
+                    _ = try await database.save(record)
+                } catch let error as CKError where error.code == .serverRecordChanged {
+                    guard let serverRecord = error.serverRecord else { throw error }
+                    try Task.checkCancellation()
+                    populate(serverRecord, songID: id, timestamp: now)
+                    _ = try await database.save(serverRecord)
+                }
+            } catch is CancellationError {
             } catch {
                 Logger.sync.error("Couldn't save the selection: \(error.localizedDescription, privacy: .public)")
             }
         }
     }
 
-    /// Called by the app delegate for CloudKit's silent pushes.
-    func handleRemoteNotification(userInfo: [AnyHashable: Any]) async {
+    private func populate(_ record: CKRecord, songID: Song.ID, timestamp: Date) {
+        record[Field.slug] = songID
+        record[Field.sender] = deviceID
+        record[Field.timestamp] = timestamp
+    }
+
+    /// Called by the app delegate for CloudKit's silent pushes. Returns whether a new selection arrived.
+    @discardableResult
+    func handleRemoteNotification(userInfo: [AnyHashable: Any]) async -> Bool {
         guard isEnabled,
             let notification = CKNotification(fromRemoteNotificationDictionary: userInfo),
             notification.subscriptionID == Self.subscriptionID
-        else { return }
+        else { return false }
+        let previous = selection
         await fetchSelection()
+        return selection != previous
+    }
+
+    private func registerForRemoteNotifications() {
+        #if os(iOS)
+        UIApplication.shared.registerForRemoteNotifications()
+        #elseif os(macOS)
+        NSApplication.shared.registerForRemoteNotifications()
+        #endif
     }
 
     // MARK: - Polling
@@ -172,8 +208,9 @@ final class CloudSyncManager {
         guard let songID = record[Field.slug] as? String, !songID.isEmpty,
             record[Field.sender] as? String != deviceID,
             let date = record[Field.timestamp] as? Date,
-            date != selection?.date
+            date > latestDate
         else { return }
+        latestDate = date
         selection = Selection(songID: songID, date: date)
         #if os(iOS)
         if UIDevice.current.userInterfaceIdiom == .phone {

@@ -55,9 +55,12 @@ final class SheetPDFView: PDFView {
     override func layout() {
         super.layout()
         guard let page = document?.page(at: 0), bounds.width > 0 else { return }
+        let box = page.bounds(for: displayBox)
+        let pageWidth = page.rotation.isMultiple(of: 180) ? box.width : box.height
+        guard pageWidth > 0 else { return }
         let isFirstFit = fittedWidth == 0
         if bounds.width != fittedWidth {
-            let scale = bounds.width / page.bounds(for: .mediaBox).width
+            let scale = bounds.width / pageWidth
             minScaleFactor = min(minScaleFactor, scale)
             maxScaleFactor = max(maxScaleFactor, scale * 4)
             scaleFactor = scale

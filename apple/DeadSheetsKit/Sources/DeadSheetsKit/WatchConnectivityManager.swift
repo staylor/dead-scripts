@@ -12,6 +12,7 @@ public final class WatchConnectivityManager: NSObject {
 
     /// The song most recently selected on the paired device. Selecting the same song again is a new selection.
     public private(set) var selection: Selection?
+    @ObservationIgnored private var pendingSongID: Song.ID?
 
     public struct Selection: Equatable, Sendable {
         public let songID: Song.ID
@@ -26,8 +27,13 @@ public final class WatchConnectivityManager: NSObject {
     }
 
     public func sendSelectedSong(id: Song.ID) {
+        guard WCSession.isSupported() else { return }
         let session = WCSession.default
-        guard session.activationState == .activated else { return }
+        guard session.activationState == .activated else {
+            pendingSongID = id
+            return
+        }
+        pendingSongID = nil
         #if os(iOS)
         guard session.isWatchAppInstalled else { return }
         #endif
@@ -48,6 +54,13 @@ public final class WatchConnectivityManager: NSObject {
         }
     }
 
+    func applyIncoming(songID: Song.ID, timestamp: TimeInterval) {
+        if let current = selection, timestamp <= current.timestamp {
+            return
+        }
+        selection = Selection(songID: songID, timestamp: timestamp)
+    }
+
     private enum MessageKey {
         static let songID = "selectedSongID"
         static let timestamp = "timestamp"
@@ -62,6 +75,14 @@ extension WatchConnectivityManager: WCSessionDelegate {
     ) {
         if let error {
             Logger.watchConnectivity.error("Activation failed: \(error.localizedDescription)")
+        }
+        guard activationState == .activated else { return }
+        receive(session.receivedApplicationContext)
+        Task { @MainActor in
+            if let pendingSongID {
+                self.pendingSongID = nil
+                sendSelectedSong(id: pendingSongID)
+            }
         }
     }
 
@@ -90,7 +111,7 @@ extension WatchConnectivityManager: WCSessionDelegate {
             let timestamp = message[MessageKey.timestamp] as? TimeInterval
         else { return }
         Task { @MainActor in
-            self.selection = Selection(songID: songID, timestamp: timestamp)
+            self.applyIncoming(songID: songID, timestamp: timestamp)
         }
     }
 }

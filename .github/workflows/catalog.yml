@@ -8,8 +8,14 @@ on:
         'schema.prisma',
         'prisma.config.ts',
         'db/migrations/**',
+        'apple/DeadSheetsKit/Sources/DeadSheetsKit/Resources/seeds.json',
+        'apple/Sheets/schema.json',
         'package.json',
         'pnpm-lock.yaml',
+        'pnpm-workspace.yaml',
+        'tsconfig.json',
+        'oxlint.config.ts',
+        'oxfmt.config.ts',
         '.github/workflows/catalog.yml',
       ]
   push:
@@ -20,24 +26,32 @@ on:
         'schema.prisma',
         'prisma.config.ts',
         'db/migrations/**',
+        'apple/DeadSheetsKit/Sources/DeadSheetsKit/Resources/seeds.json',
+        'apple/Sheets/schema.json',
         'package.json',
         'pnpm-lock.yaml',
+        'pnpm-workspace.yaml',
+        'tsconfig.json',
+        'oxlint.config.ts',
+        'oxfmt.config.ts',
         '.github/workflows/catalog.yml',
       ]
+
+permissions:
+  contents: read
 
 jobs:
   test:
     name: Test catalog tooling
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      PUPPETEER_SKIP_DOWNLOAD: 'true'
     steps:
-      - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: '24'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
       - run: pnpm test

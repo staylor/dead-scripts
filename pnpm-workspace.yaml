@@ -3,5 +3,8 @@ allowBuilds:
   '@prisma/engines': true
   esbuild: true
   prisma: true
-  puppeteer: true
-  unrs-resolver: true
+
+overrides:
+  deepmerge-ts: '^8.0.0'
+  defu: '^6.1.5'
+  effect: '^3.22.1'

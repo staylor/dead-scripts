@@ -1,27 +1,29 @@
-import { readFileSync, writeFileSync } from 'fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
-import type { Browser } from 'puppeteer';
+export const ICLOUD_DIR = path.join(
+  os.homedir(),
+  'Documents',
+  'Scores',
+  'Lead Sheets',
+  'Grateful Dead'
+);
 
-export const ICLOUD_DIR = '/Users/scott/Documents/Scores/Lead Sheets/Grateful Dead';
-
-const MARGIN = '1in';
-
-export async function htmlToPdf(browser: Browser, html: string, file: string) {
-  const page = await browser.newPage();
-  await page.setContent(html);
-  await page.pdf({
-    path: file,
-    format: 'legal',
-    margin: { top: MARGIN, right: MARGIN, bottom: MARGIN, left: MARGIN },
-  });
-
-  return file;
+export function loadEnvFileIfPresent(file = '.env') {
+  try {
+    process.loadEnvFile(file);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      throw error;
+    }
+  }
 }
 
 export function readJSON(file: string) {
   return JSON.parse(readFileSync(file, { encoding: 'utf-8' }));
 }
 
-export function saveJSON(file: string, data: any) {
+export function saveJSON(file: string, data: unknown) {
   writeFileSync(file, JSON.stringify(data, null, 2));
 }

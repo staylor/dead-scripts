@@ -55,6 +55,7 @@ private struct PlayPauseCommand: View {
     var body: some View {
         let appleMusicID = song?.appleMusicID
         let isPlaying = appleMusicID.map(player.isPlayingSong) ?? false
+        let isLoading = appleMusicID.map(player.isLoadingSong) ?? false
 
         Button(isPlaying ? "Pause" : "Play in Apple Music") {
             guard let song, let appleMusicID else { return }
@@ -67,7 +68,7 @@ private struct PlayPauseCommand: View {
             }
         }
         .keyboardShortcut("p", modifiers: [.command, .option])
-        .disabled(appleMusicID == nil)
+        .disabled(appleMusicID == nil || isLoading)
     }
 }
 #endif

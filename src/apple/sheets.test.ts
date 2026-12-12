@@ -100,3 +100,14 @@ test('does not write files outside the PDF directory', async (t) => {
   );
   assert.deepEqual(await readdir(path.join(dirs.sheetsDir, 'pdfs')), []);
 });
+
+test('does not read source scores outside the scores directory', async (t) => {
+  const dirs = await fixture({ escaped: '../outside.pdf' });
+  t.after(() => rm(dirs.root, { recursive: true, force: true }));
+  await writeFile(path.join(dirs.root, 'outside.pdf'), 'outside score');
+  await assert.rejects(
+    syncSheets([{ slug: 'escaped', fileName: 'Escaped.pdf' }], dirs),
+    /inside the scores directory/
+  );
+  assert.deepEqual(await readdir(path.join(dirs.sheetsDir, 'pdfs')), []);
+});
