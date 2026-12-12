@@ -11,6 +11,10 @@ interface Resource {
   attributes: { name: string; artistName?: string };
 }
 
+interface SearchResponse {
+  results: Partial<Record<'artists' | 'albums', { data: Resource[] }>>;
+}
+
 const prisma = new PrismaClient();
 const token = generateToken();
 let missed = 0;
@@ -24,7 +28,7 @@ async function search(type: 'albums' | 'artists', term: string): Promise<Resourc
   if (!response.ok) {
     throw new Error(`Searching Apple Music for "${term}" failed with ${response.status}`);
   }
-  const { results } = await response.json();
+  const { results } = (await response.json()) as SearchResponse;
   return results[type]?.data ?? [];
 }
 

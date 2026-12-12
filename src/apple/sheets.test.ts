@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -110,4 +110,37 @@ test('does not read source scores outside the scores directory', async (t) => {
     /inside the scores directory/
   );
   assert.deepEqual(await readdir(path.join(dirs.sheetsDir, 'pdfs')), []);
+});
+
+for (const linkedSource of ['linked.pdf', 'folder/score.pdf']) {
+  test(`validates the target of ${linkedSource} before copying any scores`, async (t) => {
+    const dirs = await fixture({ first: 'first.pdf', second: linkedSource });
+    t.after(() => rm(dirs.root, { recursive: true, force: true }));
+    await writeFile(path.join(dirs.scoresDir, 'first.pdf'), 'first');
+    await writeFile(path.join(dirs.root, 'score.pdf'), 'outside');
+    await symlink('../score.pdf', path.join(dirs.scoresDir, 'linked.pdf'));
+    await symlink('..', path.join(dirs.scoresDir, 'folder'), 'dir');
+    await assert.rejects(
+      syncSheets(
+        [
+          { slug: 'first', fileName: 'First.pdf' },
+          { slug: 'second', fileName: 'Second.pdf' },
+        ],
+        dirs
+      ),
+      /second score must stay inside the scores directory/
+    );
+    assert.deepEqual(await readdir(path.join(dirs.sheetsDir, 'pdfs')), []);
+  });
+}
+
+test('copies an internal score link when the scores root is itself a link', async (t) => {
+  const dirs = await fixture({ first: 'link.pdf' });
+  t.after(() => rm(dirs.root, { recursive: true, force: true }));
+  await writeFile(path.join(dirs.scoresDir, 'first.pdf'), 'score');
+  await symlink('first.pdf', path.join(dirs.scoresDir, 'link.pdf'));
+  const scoresDir = path.join(dirs.root, 'linked-scores');
+  await symlink(dirs.scoresDir, scoresDir, 'dir');
+  await syncSheets([{ slug: 'first', fileName: 'First.pdf' }], { ...dirs, scoresDir });
+  assert.equal(await readFile(path.join(dirs.sheetsDir, 'pdfs/First.pdf'), 'utf8'), 'score');
 });

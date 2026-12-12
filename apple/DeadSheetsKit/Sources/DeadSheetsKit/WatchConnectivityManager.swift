@@ -12,7 +12,8 @@ public final class WatchConnectivityManager: NSObject {
 
     /// The song most recently selected on the paired device. Selecting the same song again is a new selection.
     public private(set) var selection: Selection?
-    @ObservationIgnored private var pendingSongID: Song.ID?
+    private let history = WatchSelectionHistory(defaults: .standard)
+    @ObservationIgnored private var pendingSelection: Selection?
 
     public struct Selection: Equatable, Sendable {
         public let songID: Song.ID
@@ -28,19 +29,23 @@ public final class WatchConnectivityManager: NSObject {
 
     public func sendSelectedSong(id: Song.ID) {
         guard WCSession.isSupported() else { return }
+        let timestamp = history.recordLocal(at: Date().timeIntervalSince1970)
+        selection = nil
+        pendingSelection = Selection(songID: id, timestamp: timestamp)
+        sendPendingSelection()
+    }
+
+    private func sendPendingSelection() {
         let session = WCSession.default
-        guard session.activationState == .activated else {
-            pendingSongID = id
-            return
-        }
-        pendingSongID = nil
+        guard session.activationState == .activated, let pendingSelection else { return }
+        self.pendingSelection = nil
         #if os(iOS)
         guard session.isWatchAppInstalled else { return }
         #endif
 
         let message: [String: Any] = [
-            MessageKey.songID: id,
-            MessageKey.timestamp: Date().timeIntervalSince1970,
+            MessageKey.songID: pendingSelection.songID,
+            MessageKey.timestamp: pendingSelection.timestamp,
         ]
         if session.isReachable {
             session.sendMessage(message, replyHandler: nil) { error in
@@ -54,11 +59,11 @@ public final class WatchConnectivityManager: NSObject {
         }
     }
 
-    func applyIncoming(songID: Song.ID, timestamp: TimeInterval) {
-        if let current = selection, timestamp <= current.timestamp {
-            return
-        }
-        selection = Selection(songID: songID, timestamp: timestamp)
+    private func applyIncoming(_ incoming: Selection) {
+        let lastSent = WCSession.default.applicationContext[MessageKey.timestamp] as? TimeInterval ?? 0
+        guard selection?.timestamp != incoming.timestamp, history.acceptIncoming(at: incoming.timestamp, lastSent: lastSent) else { return }
+        pendingSelection = nil
+        selection = incoming
     }
 
     private enum MessageKey {
@@ -77,12 +82,10 @@ extension WatchConnectivityManager: WCSessionDelegate {
             Logger.watchConnectivity.error("Activation failed: \(error.localizedDescription)")
         }
         guard activationState == .activated else { return }
-        receive(session.receivedApplicationContext)
+        let cached = Self.decode(session.receivedApplicationContext)
         Task { @MainActor in
-            if let pendingSongID {
-                self.pendingSongID = nil
-                sendSelectedSong(id: pendingSongID)
-            }
+            if let cached { applyIncoming(cached) }
+            sendPendingSelection()
         }
     }
 
@@ -107,12 +110,15 @@ extension WatchConnectivityManager: WCSessionDelegate {
 
     /// A selection arrives as a message and again as the application context, with the same timestamp.
     private nonisolated func receive(_ message: [String: Any]) {
+        guard let incoming = Self.decode(message) else { return }
+        Task { @MainActor in applyIncoming(incoming) }
+    }
+
+    private nonisolated static func decode(_ message: [String: Any]) -> Selection? {
         guard let songID = message[MessageKey.songID] as? String,
             let timestamp = message[MessageKey.timestamp] as? TimeInterval
-        else { return }
-        Task { @MainActor in
-            self.applyIncoming(songID: songID, timestamp: timestamp)
-        }
+        else { return nil }
+        return Selection(songID: songID, timestamp: timestamp)
     }
 }
 
