@@ -3,6 +3,9 @@ import Foundation
 /// WatchConnectivity retains each direction's application context independently across launches.
 struct WatchSelectionHistory {
     let defaults: UserDefaults
+    /// The watch reopens the phone's song after a relaunch. The phone restores its own scene, and replaying
+    /// the watch's selection there would reopen a closed song and forward it to other devices as a new one.
+    let restoresAfterRelaunch: Bool
 
     private static let localKey = "watchSelection.localTimestamp"
     private static let receivedKey = "watchSelection.receivedTimestamp"
@@ -14,11 +17,12 @@ struct WatchSelectionHistory {
         return timestamp
     }
 
-    /// An equal received timestamp can restore the current remote song after a relaunch.
+    /// The retained context arrives again after a relaunch, with the timestamp already received.
     /// The outgoing context also covers selections sent before this history was introduced.
     func acceptIncoming(at timestamp: TimeInterval, lastSent: TimeInterval) -> Bool {
+        let received = defaults.double(forKey: Self.receivedKey)
         guard timestamp > max(lastSent, defaults.double(forKey: Self.localKey)),
-            timestamp >= defaults.double(forKey: Self.receivedKey)
+            restoresAfterRelaunch ? timestamp >= received : timestamp > received
         else { return false }
         defaults.set(timestamp, forKey: Self.receivedKey)
         return true

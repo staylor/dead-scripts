@@ -77,11 +77,9 @@ final class CloudSyncManager {
 
     private init() {
         #if os(iOS)
-        isAppActive = UIApplication.shared.applicationState == .active
         let didBecomeActive = UIApplication.didBecomeActiveNotification
         let willResignActive = UIApplication.willResignActiveNotification
         #elseif os(macOS)
-        isAppActive = NSApplication.shared.isActive
         let didBecomeActive = NSApplication.didBecomeActiveNotification
         let willResignActive = NSApplication.willResignActiveNotification
         #endif
@@ -98,12 +96,20 @@ final class CloudSyncManager {
                 CloudSyncManager.shared.updatePolling()
             }
         }
+    }
 
-        if isEnabled {
-            registerForRemoteNotifications()
-            Task { await saveSubscription() }
-            updatePolling()
-        }
+    /// Called by the app delegate when launch finishes. Reading the app's state and registering for pushes
+    /// need `UIApplication.shared`, which doesn't exist yet while `LeadSheetsApp.init` runs.
+    func applicationDidFinishLaunching() {
+        #if os(iOS)
+        isAppActive = UIApplication.shared.applicationState == .active
+        #elseif os(macOS)
+        isAppActive = NSApplication.shared.isActive
+        #endif
+        guard isEnabled else { return }
+        registerForRemoteNotifications()
+        Task { await saveSubscription() }
+        updatePolling()
     }
 
     func isAccountAvailable() async -> Bool {
