@@ -4,8 +4,7 @@ import { PrismaClient } from '~/prisma/client/client';
 import { saveJSON } from '~/utils';
 
 const prisma = new PrismaClient();
-const catalog = await exportCatalog(prisma);
-await prisma.$disconnect();
+const catalog = await exportCatalog(prisma).finally(() => prisma.$disconnect());
 
 const songs = catalog.artists.flatMap((artist) => artist.albums.flatMap((album) => album.songs));
 const { changed, removed } = await syncSheets(songs);

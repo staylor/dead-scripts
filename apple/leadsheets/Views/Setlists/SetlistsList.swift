@@ -7,6 +7,7 @@ import SwiftUI
 struct SetlistsList: View {
     let searchText: String
 
+    @Environment(\.catalog) private var catalog
     @Environment(\.modelContext) private var context
     @Query(sort: \Setlist.createdAt, order: .reverse) private var setlists: [Setlist]
     @State private var isNaming = false
@@ -23,7 +24,7 @@ struct SetlistsList: View {
                 NavigationLink(value: LibraryRoute.setlist(setlist.id)) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(setlist.name)
-                        Text(Counts.songs(setlist.songIDs.count))
+                        Text(Counts.songs(setlist.songIDs.count { catalog.song(id: $0) != nil }))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -75,6 +76,7 @@ private struct NewSetlistAlert: ViewModifier {
     @Binding var isPresented: Bool
     let songID: Song.ID?
 
+    @Environment(\.catalog) private var catalog
     @Environment(\.modelContext) private var context
     @State private var name = ""
 

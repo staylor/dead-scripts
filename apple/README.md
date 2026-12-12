@@ -69,7 +69,7 @@ xcodebuild test -project leadsheets.xcodeproj -scheme leadsheets \
 
 For pull requests that change files under `apple/` other than Markdown, CI checks formatting and creates unsigned archives for macOS, iOS + watchOS and tvOS with Xcode 27.1. Warnings fail the build. CI also runs the package tests and UI tests on iPhone and Apple TV simulators with 27 and 26.5, plus iPhone Duo.
 
-On pushes to `main` with those changes, CI skips the unsigned archives and the package and UI tests. After the format check passes, TestFlight creates signed archives for all three platforms and checks each for warnings before uploading. Workflow changes run `actionlint`. To run the full Apple workflow manually, select the branch in the Actions tab.
+On pushes to `main` with those changes, CI checks formatting and runs the package tests, while skipping the unsigned archives and UI tests. TestFlight then creates signed archives for all three platforms and checks each for warnings before uploading. Workflow changes run `actionlint`. To run the full Apple workflow manually, select the branch in the Actions tab.
 
 ## Releasing
 

@@ -24,6 +24,7 @@ export async function syncSheets(
     await readFile(path.join(sheetsDir, 'schema.json'), 'utf8')
   );
 
+  const root = path.resolve(scoresDir);
   const problems: string[] = [];
   const destinations = new Map<string, { slug: string; name: string; source: string }>();
   for (const song of songs) {
@@ -39,7 +40,17 @@ export async function syncSheets(
       problems.push(`${song.slug} has no score in Sheets/schema.json`);
       continue;
     }
-    const source = path.resolve(scoresDir, schema[song.slug]);
+    const source = path.resolve(root, schema[song.slug]);
+    const relative = path.relative(root, source);
+    if (
+      relative === '' ||
+      relative === '..' ||
+      relative.startsWith(`..${path.sep}`) ||
+      path.isAbsolute(relative)
+    ) {
+      problems.push(`${song.slug} score must stay inside the scores directory`);
+      continue;
+    }
     const key = song.fileName.normalize().toLowerCase();
     const previous = destinations.get(key);
     if (previous && (previous.source !== source || previous.name !== song.fileName)) {
@@ -57,7 +68,7 @@ export async function syncSheets(
   const changed: string[] = [];
 
   for (const song of songs) {
-    const score = await readFile(path.resolve(scoresDir, schema[song.slug]));
+    const score = await readFile(path.resolve(root, schema[song.slug]));
     const destination = path.join(pdfsDir, song.fileName!);
     const current = await readFile(destination).catch(() => undefined);
     if (!current?.equals(score)) {

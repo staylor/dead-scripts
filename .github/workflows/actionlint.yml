@@ -7,16 +7,23 @@ on:
     branches: [main]
     paths: ['.github/**']
 
+permissions:
+  contents: read
+
 jobs:
   actionlint:
     name: actionlint
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Install actionlint
-        id: actionlint
-        run: bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash) 1.7.12
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl -fsSL -o "$archive" https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
       # The runner has shellcheck, so actionlint checks the run scripts as well.
       - name: Lint
-        run: ${{ steps.actionlint.outputs.executable }} -color
+        run: '"$RUNNER_TEMP/actionlint" -color'

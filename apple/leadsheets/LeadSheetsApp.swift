@@ -60,19 +60,9 @@ struct LeadSheetsApp: App {
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(
         _ application: UIApplication,
-        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
-    ) -> Bool {
-        // CloudKit subscriptions deliver changes as silent pushes.
-        application.registerForRemoteNotifications()
-        return true
-    }
-
-    func application(
-        _ application: UIApplication,
         didReceiveRemoteNotification userInfo: [AnyHashable: Any]
     ) async -> UIBackgroundFetchResult {
-        await CloudSyncManager.shared.handleRemoteNotification(userInfo: userInfo)
-        return .newData
+        await CloudSyncManager.shared.handleRemoteNotification(userInfo: userInfo) ? .newData : .noData
     }
 
     func application(
@@ -92,11 +82,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
 #if os(macOS)
 final class MacAppDelegate: NSObject, NSApplicationDelegate {
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        // CloudKit subscriptions deliver changes as silent pushes.
-        NSApplication.shared.registerForRemoteNotifications()
-    }
-
     func application(_ application: NSApplication, didReceiveRemoteNotification userInfo: [String: Any]) {
         Task {
             await CloudSyncManager.shared.handleRemoteNotification(userInfo: userInfo)

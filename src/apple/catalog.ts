@@ -48,6 +48,18 @@ export interface Catalog {
 }
 
 export async function exportCatalog(prisma: PrismaClient): Promise<Catalog> {
+  const [unlinkedAlbums, unlinkedSongs] = await Promise.all([
+    prisma.album.findMany({ where: { artistId: null }, select: { slug: true } }),
+    prisma.song.findMany({ where: { albumId: null }, select: { slug: true } }),
+  ]);
+  if (unlinkedAlbums.length > 0 || unlinkedSongs.length > 0) {
+    const problems = [
+      ...unlinkedAlbums.map(({ slug }) => `Album ${slug} has no artist`),
+      ...unlinkedSongs.map(({ slug }) => `Song ${slug} has no album`),
+    ];
+    throw new Error(`Can't export unlinked catalog rows:\n${problems.join('\n')}`);
+  }
+
   const artists = await prisma.artist.findMany({
     orderBy: { id: 'asc' },
     include: {

@@ -50,3 +50,11 @@ test('restoring leaves a database that already has a catalog untouched', async (
   assert.deepEqual(await prisma.artist.findMany({ select: { slug: true } }), [{ slug: 'harbor' }]);
   assert.equal(await prisma.song.count(), 0);
 });
+
+test('refuses to export orphaned albums or songs instead of silently dropping them', async (t) => {
+  const prisma = await emptyDatabase(t);
+  await prisma.album.create({ data: { name: 'Orphan Release', slug: 'orphan-release' } });
+  await prisma.song.create({ data: { name: 'Orphan Track', slug: 'orphan-track' } });
+  await assert.rejects(exportCatalog(prisma), /Album orphan-release has no artist/);
+  await assert.rejects(exportCatalog(prisma), /Song orphan-track has no album/);
+});

@@ -65,11 +65,15 @@ final class SheetPDFView: PDFView {
 
     override func layoutSubviews() {
         if let page = document?.page(at: 0), bounds.width > 0 {
-            let scale = bounds.width / page.bounds(for: .mediaBox).width
-            if abs(scaleFactor - scale) > scale / 1000 {
-                // The scroll view still has its old layout here, so this is where the reader was.
-                holdPosition()
-                fit(scale)
+            let box = page.bounds(for: displayBox)
+            let pageWidth = page.rotation.isMultiple(of: 180) ? box.width : box.height
+            if pageWidth > 0 {
+                let scale = bounds.width / pageWidth
+                if abs(scaleFactor - scale) > scale / 1000 {
+                    // The scroll view still has its old layout here, so this is where the reader was.
+                    holdPosition()
+                    fit(scale)
+                }
             }
         }
         super.layoutSubviews()

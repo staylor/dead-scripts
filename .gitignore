@@ -1,12 +1,12 @@
 .DS_Store
-.cache
 .env
 .env.*
+*.cer
+*.mobileprovision
 *.p8
+*.p12
+*.pem
 *.db
 
 node_modules
-
-docx
-pdf
 src/prisma/client

@@ -36,6 +36,7 @@ struct PlaybackFailure: LocalizedError {
 
 enum PlaybackResult {
     case playing
+    case superseded
     case needsSubscription
     case failed(PlaybackFailure)
 }
@@ -55,6 +56,7 @@ final class MusicPlayerService {
     var subscriptionOfferSongID: String?
 
     @ObservationIgnored private var playerObservation: AnyCancellable?
+    @ObservationIgnored private var requestGeneration = 0
 
     private init() {
         let player = ApplicationMusicPlayer.shared
@@ -81,7 +83,7 @@ final class MusicPlayerService {
     /// Plays the song, reporting problems through `failure` and `subscriptionOfferSongID`.
     func play(appleMusicID: String, title: String) async {
         switch await start(appleMusicID: appleMusicID, title: title) {
-        case .playing:
+        case .playing, .superseded:
             break
         case .needsSubscription:
             subscriptionOfferSongID = appleMusicID
@@ -92,13 +94,18 @@ final class MusicPlayerService {
 
     func start(appleMusicID: String, title: String) async -> PlaybackResult {
         let player = ApplicationMusicPlayer.shared
+        requestGeneration += 1
+        let generation = requestGeneration
         loadingSongID = appleMusicID
         defer {
-            loadingSongID = nil
+            if requestGeneration == generation {
+                loadingSongID = nil
+            }
             syncWithPlayer()
         }
 
         func failed(_ reason: PlaybackFailure.Reason) -> PlaybackResult {
+            guard requestGeneration == generation else { return .superseded }
             Logger.music.error("Couldn't play \(appleMusicID, privacy: .public): \(String(describing: reason), privacy: .public)")
             return .failed(PlaybackFailure(songTitle: title, appleMusicID: appleMusicID, reason: reason))
         }
@@ -106,8 +113,9 @@ final class MusicPlayerService {
         if currentSongID == appleMusicID && !isPlaying {
             do {
                 try await player.play()
-                return .playing
+                return requestGeneration == generation ? .playing : .superseded
             } catch {
+                guard requestGeneration == generation else { return .superseded }
                 Logger.music.info(
                     "Resuming \(appleMusicID, privacy: .public) failed, restarting: \(error.localizedDescription, privacy: .public)")
             }
@@ -116,9 +124,11 @@ final class MusicPlayerService {
         guard await MusicAuthorization.request() == .authorized else {
             return failed(.notAuthorized)
         }
+        guard requestGeneration == generation else { return .superseded }
 
         do {
             let subscription = try await MusicSubscription.current
+            guard requestGeneration == generation else { return .superseded }
             guard subscription.canPlayCatalogContent else {
                 return subscription.canBecomeSubscriber ? .needsSubscription : failed(.noSubscription)
             }
@@ -127,15 +137,18 @@ final class MusicPlayerService {
             guard let song = try await request.response().items.first else {
                 return failed(.notInCatalog)
             }
+            guard requestGeneration == generation else { return .superseded }
             player.queue = [song]
             try await player.play()
-            return .playing
+            return requestGeneration == generation ? .playing : .superseded
         } catch {
             return failed(.other(error.localizedDescription))
         }
     }
 
     func pause() {
+        requestGeneration += 1
+        loadingSongID = nil
         ApplicationMusicPlayer.shared.pause()
         syncWithPlayer()
     }
