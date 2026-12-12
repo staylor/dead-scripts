@@ -20,11 +20,12 @@ final class CloudSyncManager {
     static let shared = CloudSyncManager()
 
     /// The song most recently selected on another device. Selecting the same song again is a new selection.
-    private(set) var selection: Selection?
+    private(set) var selection: CloudSongSelection?
 
-    struct Selection: Equatable {
-        let songID: Song.ID
-        let date: Date
+    enum FetchResult {
+        case newData
+        case noData
+        case failed(retryAfter: Duration)
     }
 
     var isEnabled: Bool = UserDefaults.standard.bool(forKey: DefaultsKey.enabled) {
@@ -57,12 +58,6 @@ final class CloudSyncManager {
     private enum DefaultsKey {
         static let enabled = "syncWithOtherDevices"
         static let deviceID = "syncDeviceID"
-    }
-
-    private enum Field {
-        static let slug = "slug"
-        static let sender = "sender"
-        static let timestamp = "timestamp"
     }
 
     /// Identifies this install, so a device ignores its own selection but still follows another device of
@@ -122,21 +117,18 @@ final class CloudSyncManager {
 
     func sendSelectedSong(id: Song.ID) {
         guard isEnabled else { return }
-        let now = Date()
-        latestDate = max(latestDate, now)
+        // A local choice follows any selection this device already observed, even if the clocks differ.
+        latestDate = max(Date(), latestDate.addingTimeInterval(0.001))
+        let outgoing = CloudSongSelection(songID: id, sender: deviceID, date: latestDate)
         sendTask?.cancel()
         sendTask = Task {
             do {
                 let record = try await existingRecord() ?? CKRecord(recordType: Self.recordType, recordID: Self.recordID)
-                try Task.checkCancellation()
-                populate(record, songID: id, timestamp: now)
                 do {
-                    _ = try await database.save(record)
+                    try await save(outgoing, to: record)
                 } catch let error as CKError where error.code == .serverRecordChanged {
                     guard let serverRecord = error.serverRecord else { throw error }
-                    try Task.checkCancellation()
-                    populate(serverRecord, songID: id, timestamp: now)
-                    _ = try await database.save(serverRecord)
+                    try await save(outgoing, to: serverRecord)
                 }
             } catch is CancellationError {
             } catch {
@@ -145,22 +137,24 @@ final class CloudSyncManager {
         }
     }
 
-    private func populate(_ record: CKRecord, songID: Song.ID, timestamp: Date) {
-        record[Field.slug] = songID
-        record[Field.sender] = deviceID
-        record[Field.timestamp] = timestamp
+    private func save(_ outgoing: CloudSongSelection, to record: CKRecord) async throws {
+        try Task.checkCancellation()
+        guard outgoing.date == latestDate else { return }
+        guard outgoing.updateIfNewer(record) else {
+            _ = apply(record)
+            return
+        }
+        _ = try await database.save(record)
     }
 
-    /// Called by the app delegate for CloudKit's silent pushes. Returns whether a new selection arrived.
+    /// Called by the app delegate for CloudKit's silent pushes.
     @discardableResult
-    func handleRemoteNotification(userInfo: [AnyHashable: Any]) async -> Bool {
+    func handleRemoteNotification(userInfo: [AnyHashable: Any]) async -> FetchResult {
         guard isEnabled,
             let notification = CKNotification(fromRemoteNotificationDictionary: userInfo),
             notification.subscriptionID == Self.subscriptionID
-        else { return false }
-        let previous = selection
-        await fetchSelection()
-        return selection != previous
+        else { return .noData }
+        return await fetchSelection()
     }
 
     private func registerForRemoteNotifications() {
@@ -178,7 +172,8 @@ final class CloudSyncManager {
             guard pollTask == nil else { return }
             pollTask = Task {
                 while !Task.isCancelled {
-                    let delay = await fetchSelection()
+                    let result = await fetchSelection()
+                    let delay = if case .failed(let retryAfter) = result { retryAfter } else { Self.pollInterval }
                     try? await Task.sleep(for: delay)
                 }
             }
@@ -188,35 +183,31 @@ final class CloudSyncManager {
         }
     }
 
-    /// Returns how long to wait before fetching again.
-    @discardableResult
-    private func fetchSelection() async -> Duration {
+    private func fetchSelection() async -> FetchResult {
         do {
-            guard let record = try await existingRecord() else { return Self.pollInterval }
-            apply(record)
-            return Self.pollInterval
+            guard let record = try await existingRecord(), isEnabled, !Task.isCancelled else { return .noData }
+            return apply(record) ? .newData : .noData
         } catch {
             if let retryAfter = (error as? CKError)?.retryAfterSeconds {
-                return .seconds(retryAfter)
+                return .failed(retryAfter: .seconds(retryAfter))
             }
             Logger.sync.error("Couldn't fetch the selection: \(error.localizedDescription, privacy: .public)")
-            return Self.errorBackoff
+            return .failed(retryAfter: Self.errorBackoff)
         }
     }
 
-    private func apply(_ record: CKRecord) {
-        guard let songID = record[Field.slug] as? String, !songID.isEmpty,
-            record[Field.sender] as? String != deviceID,
-            let date = record[Field.timestamp] as? Date,
-            date > latestDate
-        else { return }
-        latestDate = date
-        selection = Selection(songID: songID, date: date)
+    private func apply(_ record: CKRecord) -> Bool {
+        guard let incoming = CloudSongSelection(record: record),
+            incoming.sender != deviceID, incoming.date > latestDate
+        else { return false }
+        latestDate = incoming.date
+        selection = incoming
         #if os(iOS)
         if UIDevice.current.userInterfaceIdiom == .phone {
-            WatchConnectivityManager.shared.sendSelectedSong(id: songID)
+            WatchConnectivityManager.shared.sendSelectedSong(id: incoming.songID)
         }
         #endif
+        return true
     }
 
     private func existingRecord() async throws -> CKRecord? {

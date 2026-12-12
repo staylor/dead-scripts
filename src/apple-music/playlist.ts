@@ -16,6 +16,15 @@ interface PlaylistTrack {
   };
 }
 
+interface TrackPage {
+  data: PlaylistTrack[];
+  next?: string;
+}
+
+interface PlaylistResponse {
+  data: { relationships?: { tracks?: TrackPage } }[];
+}
+
 async function fetchPlaylistTracks(token: string): Promise<PlaylistTrack[]> {
   const playlistID = process.argv[2] ?? 'pl.u-xrY5WFkedj2p';
   const initialUrl = `https://api.music.apple.com/v1/catalog/us/playlists/${encodeURIComponent(playlistID)}?include=tracks`;
@@ -26,7 +35,7 @@ async function fetchPlaylistTracks(token: string): Promise<PlaylistTrack[]> {
   if (!response.ok) {
     throw new Error(`Fetching playlist "${playlistID}" failed with ${response.status}`);
   }
-  const { data } = await response.json();
+  const { data } = (await response.json()) as PlaylistResponse;
   const tracksRel = data?.[0]?.relationships?.tracks;
   const tracks: PlaylistTrack[] = [...(tracksRel?.data ?? [])];
 
@@ -39,7 +48,7 @@ async function fetchPlaylistTracks(token: string): Promise<PlaylistTrack[]> {
     if (!pageResponse.ok) {
       throw new Error(`Fetching playlist page "${nextPath}" failed with ${pageResponse.status}`);
     }
-    const page = await pageResponse.json();
+    const page = (await pageResponse.json()) as TrackPage;
     tracks.push(...(page.data ?? []));
     nextPath = page.next;
   }

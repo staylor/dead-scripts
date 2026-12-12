@@ -1,4 +1,4 @@
-import { readdir, readFile, rm, writeFile } from 'fs/promises';
+import { readdir, readFile, realpath, rm, writeFile } from 'fs/promises';
 import path from 'path';
 
 import { ICLOUD_DIR } from '~/utils';
@@ -6,6 +6,16 @@ import { ICLOUD_DIR } from '~/utils';
 interface SheetSong {
   slug: string;
   fileName: string | null;
+}
+
+function isInside(root: string, file: string): boolean {
+  const relative = path.relative(root, file);
+  return (
+    relative !== '' &&
+    relative !== '..' &&
+    !relative.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(relative)
+  );
 }
 
 /**
@@ -41,13 +51,7 @@ export async function syncSheets(
       continue;
     }
     const source = path.resolve(root, schema[song.slug]);
-    const relative = path.relative(root, source);
-    if (
-      relative === '' ||
-      relative === '..' ||
-      relative.startsWith(`..${path.sep}`) ||
-      path.isAbsolute(relative)
-    ) {
+    if (!isInside(root, source)) {
       problems.push(`${song.slug} score must stay inside the scores directory`);
       continue;
     }
@@ -63,21 +67,31 @@ export async function syncSheets(
     throw new Error(`Can't update the lead sheets:\n${problems.join('\n')}`);
   }
 
-  const pdfsDir = path.join(sheetsDir, 'pdfs');
-  const pdfs = songs.map((song) => song.fileName!);
-  const changed: string[] = [];
-
-  for (const song of songs) {
-    const score = await readFile(path.resolve(root, schema[song.slug]));
-    const destination = path.join(pdfsDir, song.fileName!);
-    const current = await readFile(destination).catch(() => undefined);
-    if (!current?.equals(score)) {
-      await writeFile(destination, score);
-      changed.push(song.fileName!);
+  if (destinations.size > 0) {
+    const realRoot = await realpath(root);
+    for (const file of destinations.values()) {
+      file.source = await realpath(file.source);
+      if (!isInside(realRoot, file.source)) {
+        throw new Error(`${file.slug} score must stay inside the scores directory`);
+      }
     }
   }
 
-  const keep = new Set(pdfs);
+  const pdfsDir = path.join(sheetsDir, 'pdfs');
+  const changed: string[] = [];
+  const keep = new Set<string>();
+
+  for (const { name, source } of destinations.values()) {
+    keep.add(name);
+    const score = await readFile(source);
+    const destination = path.join(pdfsDir, name);
+    const current = await readFile(destination).catch(() => undefined);
+    if (!current?.equals(score)) {
+      await writeFile(destination, score);
+      changed.push(name);
+    }
+  }
+
   const removed = (await readdir(pdfsDir)).filter(
     (file) => file.endsWith('.pdf') && !keep.has(file)
   );

@@ -62,7 +62,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication,
         didReceiveRemoteNotification userInfo: [AnyHashable: Any]
     ) async -> UIBackgroundFetchResult {
-        await CloudSyncManager.shared.handleRemoteNotification(userInfo: userInfo) ? .newData : .noData
+        switch await CloudSyncManager.shared.handleRemoteNotification(userInfo: userInfo) {
+        case .newData: .newData
+        case .noData: .noData
+        case .failed: .failed
+        }
     }
 
     func application(
