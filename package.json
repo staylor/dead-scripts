@@ -9,6 +9,7 @@
     "test": "tsx --test src/**/*.test.ts",
     "lint": "oxlint --deny-warnings && oxfmt --check",
     "lint-fix": "oxlint --fix && oxfmt",
+    "skills:refresh": "bash scripts/refresh-skills",
     "apple": "tsx src/apple/generate.ts",
     "apple-music": "tsx src/apple-music/search.ts"
   },
