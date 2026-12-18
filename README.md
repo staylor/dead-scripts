@@ -17,3 +17,12 @@ Set `APPLE_SCORES_DIR=/path/to/scores` to export scores from another root. `appl
 ## Tests
 
 `pnpm test` (Node.js 24) checks database migrations, Apple Music token signing, recording matching and score export using temporary data, and that the committed `seeds.json` restores into a database that exports it unchanged. `pnpm lint` checks code with `oxlint` and `oxfmt`. Neither uses your database, iCloud files or Apple Music credentials.
+
+## Shared agent skills
+
+Coding agents share [`.agents/skills/`](.agents/skills/) at the repository root, and Claude Code uses links in `.claude/skills/`. The [Apple](apple/AGENTS.md#apple-skills) and [Android](AGENTS.md#android-skills) guides list when to use each skill.
+
+- **Apple**: Run `pnpm skills:refresh apple` in each new checkout and after upgrading Xcode. This uses [Xcode 27's skill export](https://developer.apple.com/documentation/xcode/extending-and-customizing-agents) on your Mac. The exported skills and their Claude links stay out of Git.
+- **Android**: The checkout includes eight skills from [Google's Android skills repository](https://github.com/android/skills), with the [source revision](.agents/android-skills/revision) and [Apache 2.0 license](.agents/android-skills/LICENSE.txt). Run `pnpm skills:refresh android` to update them from upstream and review the diff before committing.
+
+Run `pnpm skills:refresh` to update both. The command replaces the selected skill directories, including bundled scripts and references. Keep project-specific instructions in `AGENTS.md`. If a running agent doesn't see new skills, reload its skills or start a new session.
