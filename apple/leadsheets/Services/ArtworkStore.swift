@@ -12,7 +12,7 @@ final class ArtworkStore {
     static let shared = ArtworkStore()
 
     private(set) var artworks: [String: MusicKit.Artwork] = [:]
-    private var images: [URL: CGImage] = [:]
+    @ObservationIgnored private var images: [URL: LoadedImage] = [:]
     @ObservationIgnored private var downloads: [URL: Task<CGImage?, Never>] = [:]
     @ObservationIgnored private var loading: Task<Void, Never>?
     @ObservationIgnored private var completedRequests: Set<ArtworkRequest> = []
@@ -44,7 +44,16 @@ final class ArtworkStore {
 
     /// The image at this size, once `download` has fetched it.
     func image(for appleMusicID: String?, width: Int, height: Int) -> CGImage? {
-        url(for: appleMusicID, width: width, height: height).flatMap { images[$0] }
+        url(for: appleMusicID, width: width, height: height).flatMap { loadedImage(at: $0).image }
+    }
+
+    private func loadedImage(at url: URL) -> LoadedImage {
+        if let loaded = images[url] {
+            return loaded
+        }
+        let loaded = LoadedImage()
+        images[url] = loaded
+        return loaded
     }
 
     /// Fetches the image at this size unless it already has it. Callers asking for one that's on its way share the
@@ -52,7 +61,8 @@ final class ArtworkStore {
     @discardableResult
     func download(_ appleMusicID: String?, width: Int, height: Int) async -> CGImage? {
         guard let url = url(for: appleMusicID, width: width, height: height) else { return nil }
-        if let image = images[url] {
+        let loaded = loadedImage(at: url)
+        if let image = loaded.image {
             return image
         }
         let download =
@@ -68,7 +78,7 @@ final class ArtworkStore {
         downloads[url] = download
         let image = await download.value
         downloads[url] = nil
-        images[url] = image
+        loaded.image = image
         return image
     }
 
@@ -101,4 +111,10 @@ final class ArtworkStore {
 
     /// UI tests launch with this, so the Apple Music prompt doesn't cover the app.
     private static let isDisabled = ProcessInfo.processInfo.arguments.contains("-noArtwork")
+}
+
+/// Observed one at a time, so a download updates only the views that show it.
+@Observable
+private final class LoadedImage {
+    var image: CGImage?
 }

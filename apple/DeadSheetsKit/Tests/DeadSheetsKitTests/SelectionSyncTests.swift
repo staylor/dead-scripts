@@ -8,7 +8,7 @@ import CloudKit
 #endif
 
 struct SelectionSyncTests {
-    @Test func localWatchChoiceSurvivesRelaunchAndDelayedContext() throws {
+    @Test func `Local watch choice survives relaunch and delayed context`() throws {
         let suite = UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -27,7 +27,7 @@ struct SelectionSyncTests {
         #expect(!relaunched.acceptIncoming(at: 13, lastSent: 14))
     }
 
-    @Test func phoneAppliesEachWatchSelectionOnce() throws {
+    @Test func `Phone applies each watch selection once`() throws {
         let suite = UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -43,7 +43,7 @@ struct SelectionSyncTests {
     }
 
     #if os(iOS) || os(macOS)
-    @Test func cloudConflictPreservesTheNewerSelection() {
+    @Test func `Cloud conflict preserves the newer selection`() {
         let first = CloudSongSelection(songID: "first", sender: "phone", date: Date(timeIntervalSince1970: 1))
         let second = CloudSongSelection(songID: "second", sender: "tablet", date: Date(timeIntervalSince1970: 2))
         let record = CKRecord(recordType: "SongSelection")

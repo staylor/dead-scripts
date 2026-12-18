@@ -4,7 +4,7 @@ import MusicKit
 import Observation
 import os
 
-struct PlaybackFailure: LocalizedError {
+struct PlaybackFailure: LocalizedError, Equatable {
     enum Reason: Equatable {
         case notAuthorized
         case notInCatalog

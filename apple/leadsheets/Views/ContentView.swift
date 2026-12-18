@@ -1,24 +1,29 @@
 import SwiftUI
 
 struct ContentView: View {
+    var body: some View {
+        #if os(tvOS)
+        TVRootView()
+            .ignoresSafeArea()
+            .modifier(LoadsArtwork())
+        #else
+        SplitRootView()
+            .modifier(LoadsArtwork())
+        #endif
+    }
+}
+
+/// Loads album covers and artist photos whenever the app becomes active, until it has them all.
+private struct LoadsArtwork: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
 
-    var body: some View {
-        root
+    func body(content: Content) -> some View {
+        content
             .task(id: scenePhase) {
                 if scenePhase == .active {
                     await ArtworkStore.shared.load()
                 }
             }
-    }
-
-    @ViewBuilder private var root: some View {
-        #if os(tvOS)
-        TVRootView()
-            .ignoresSafeArea()
-        #else
-        SplitRootView()
-        #endif
     }
 }
 

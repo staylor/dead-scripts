@@ -4,7 +4,7 @@ import Testing
 @testable import DeadSheetsKit
 
 struct ArtworkRequestTests {
-    @Test func largeCatalogsStayWithinBothAppleMusicLimits() throws {
+    @Test func `Large catalogs stay within both Apple Music limits`() throws {
         let catalog = try makeCatalog(artistCount: 60, albumsPerArtist: 4)
         let albums = catalog.artworkRequests.filter { $0.kind == .albums }
         let artists = catalog.artworkRequests.filter { $0.kind == .artists }
@@ -14,11 +14,11 @@ struct ArtworkRequestTests {
         #expect(artists.flatMap(\.ids) == catalog.artistAppleMusicIDs)
     }
 
-    @Test func emptyCatalogsDoNotMakeEmptyRequests() throws {
+    @Test func `Empty catalogs don't make empty requests`() throws {
         #expect(try makeCatalog(artistCount: 0, albumsPerArtist: 0).artworkRequests.isEmpty)
     }
 
-    @Test func sharedResourceIDsAreRequestedOnlyOnce() throws {
+    @Test func `Shared resource IDs are requested only once`() throws {
         let catalog = try makeCatalog(artistCount: 40, albumsPerArtist: 4, shareIDs: true)
         let albums = catalog.artworkRequests.filter { $0.kind == .albums }
         let artists = catalog.artworkRequests.filter { $0.kind == .artists }
@@ -26,13 +26,13 @@ struct ArtworkRequestTests {
         #expect(artists.flatMap(\.ids) == ["1"])
     }
 
-    @Test func batchesAreStableWhenArtistInputOrderChanges() throws {
+    @Test func `Batches are stable when artist input order changes`() throws {
         let forward = try makeCatalog(artistCount: 30, albumsPerArtist: 4)
         let reverse = try makeCatalog(artistCount: 30, albumsPerArtist: 4, reversed: true)
         #expect(forward.artworkRequests == reverse.artworkRequests)
     }
 
-    @Test func onlyResourcesWithAnIDAreRequested() {
+    @Test func `Only resources with an ID are requested`() {
         #expect(Fixtures.catalog.artworkRequests.flatMap(\.ids).sorted() == ["10", "20", "30", "31"])
         #expect(Fixtures.catalog.artworkRequests.allSatisfy { !$0.ids.isEmpty })
     }

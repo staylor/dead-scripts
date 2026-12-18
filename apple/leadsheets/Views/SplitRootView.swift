@@ -5,60 +5,35 @@ import SwiftUI
 
 /// The library and the selected lead sheet. On iPhone the split view collapses into a stack.
 struct SplitRootView: View {
-    @Environment(\.catalog) private var catalog
-    @Environment(\.modelContext) private var modelContext
-    @Query private var favorites: [Favorite]
-    #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @Environment(\.scenePhase) private var scenePhase
-    #endif
-
     @SceneStorage("category") private var category: LibraryCategory = .songs
     @SceneStorage("songFilter") private var songFilter: SongFilter = .all
     @State private var path: [LibraryRoute] = []
     @State private var searchText = ""
-    @SceneStorage("selectedSongID") private var selectedSongID: Song.ID?
-    @State private var compactColumn: NavigationSplitViewColumn = .sidebar
+    @State private var openSong = OpenSong()
     @State private var columnVisibility: NavigationSplitViewVisibility = .automatic
-    #if os(iOS)
     @State private var showsSettings = false
-    #endif
-
-    private let cloudSync = CloudSyncManager.shared
-    private let songRequests = SongRequests.shared
-    #if os(iOS)
-    private let watchConnectivity = WatchConnectivityManager.shared
-    #endif
 
     var body: some View {
-        Group {
-            #if os(iOS)
-            if UIDevice.current.userInterfaceIdiom == .phone {
-                // The lyrics hide a large iPhone's sidebar in landscape. On iPad, binding the visibility replaces the
-                // system's choice of columns: on iOS 27 the sidebar then covers the sheet in portrait.
-                NavigationSplitView(columnVisibility: $columnVisibility, preferredCompactColumn: $compactColumn) {
-                    library
-                } detail: {
-                    detail
-                }
-            } else {
-                NavigationSplitView(preferredCompactColumn: $compactColumn) {
-                    library
-                } detail: {
-                    detail
-                }
-            }
-            #else
-            NavigationSplitView(preferredCompactColumn: $compactColumn) {
-                library
-            } detail: {
-                detail
-            }
-            #endif
+        LibrarySplitView(columnVisibility: $columnVisibility, compactColumn: $openSong.compactColumn) {
+            LibraryColumn(
+                category: $category,
+                songFilter: $songFilter,
+                path: $path,
+                searchText: $searchText,
+                selection: $openSong.choice,
+                showsSettings: $showsSettings
+            )
+        } detail: {
+            OpenSongView(
+                openSong: $openSong,
+                category: category,
+                songFilter: songFilter,
+                route: path.last,
+                searchText: searchText,
+                sidebarVisibility: $columnVisibility
+            )
         }
-        #if os(macOS)
-        .navigationSplitViewStyle(.balanced)
-        #else
+        #if os(iOS)
         .sheet(isPresented: $showsSettings) {
             SettingsView()
         }
@@ -67,88 +42,69 @@ struct SplitRootView: View {
         .onChange(of: category) {
             path = []
         }
-        .onAppear {
-            #if os(iOS)
-            restorePhoneLibrary()
-            #endif
-            if selectedSongID != nil {
-                compactColumn = .detail
-            }
-        }
-        .onChange(of: songRequests.pendingSongID, initial: true) { _, songID in
-            guard let songID else { return }
-            songRequests.pendingSongID = nil
-            songSelection.wrappedValue = songID
-        }
-        .onContinueUserActivity(SongActivity.type) { activity in
-            if let songID = activity.userInfo?[SongActivity.songIDKey] as? String, catalog.song(id: songID) != nil {
-                songSelection.wrappedValue = songID
-            }
-        }
+        .modifier(RestoresOpenSong(openSong: $openSong, category: $category, songFilter: $songFilter))
+        .modifier(OpensRequestedSongs(openSong: $openSong))
+    }
+}
+
+private struct LibrarySplitView<Library: View, Detail: View>: View {
+    @Binding var columnVisibility: NavigationSplitViewVisibility
+    @Binding var compactColumn: NavigationSplitViewColumn
+    @ViewBuilder let library: Library
+    @ViewBuilder let detail: Detail
+
+    var body: some View {
         #if os(iOS)
-        .onChange(of: scenePhase) { _, phase in
-            guard usesPhoneResumeState else { return }
-            if phase == .background {
-                var state = ["category": category.rawValue, "filter": songFilter.rawValue]
-                state["song"] = selectedSongID
-                UserDefaults.standard.set(state, forKey: Self.phoneResumeKey)
-            } else if phase == .active {
-                UserDefaults.standard.removeObject(forKey: Self.phoneResumeKey)
+        // This asks about the device rather than the size because the split view has to stay the same one as the
+        // device turns. The lyrics hide a large iPhone's sidebar in landscape. On iPad, binding the visibility replaces
+        // the system's choice of columns: on iOS 27 the sidebar then covers the sheet in portrait.
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            NavigationSplitView(columnVisibility: $columnVisibility, preferredCompactColumn: $compactColumn) {
+                library
+            } detail: {
+                detail
+            }
+        } else {
+            NavigationSplitView(preferredCompactColumn: $compactColumn) {
+                library
+            } detail: {
+                detail
             }
         }
-        .onChange(of: compactColumn) { _, column in
-            // Going back to the library on iPhone closes the song, so a relaunch doesn't reopen it.
-            if column == .sidebar, horizontalSizeClass == .compact {
-                selectedSongID = nil
-            }
+        #else
+        NavigationSplitView(preferredCompactColumn: $compactColumn) {
+            library
+        } detail: {
+            detail
         }
-        #endif
-        .onChange(of: cloudSync.selection) { _, selection in
-            if let selection {
-                show(selection.songID)
-            }
-        }
-        #if os(iOS)
-        .onChange(of: watchConnectivity.selection) { _, selection in
-            guard UIDevice.current.userInterfaceIdiom == .phone, let songID = selection?.songID, show(songID) else { return }
-            // Forward the watch's selection so an iPad following along sees it too.
-            cloudSync.sendSelectedSong(id: songID)
-        }
+        .navigationSplitViewStyle(.balanced)
         #endif
     }
+}
+
+/// The category's list, and the album, artist, singer, writers or setlist opened from it.
+private struct LibraryColumn: View {
+    @Binding var category: LibraryCategory
+    @Binding var songFilter: SongFilter
+    @Binding var path: [LibraryRoute]
+    @Binding var searchText: String
+    @Binding var selection: Song.ID?
+    /// The Mac has its own settings window.
+    @Binding var showsSettings: Bool
 
     #if os(iOS)
-    // iOS can relaunch the phone app with a fresh scene after background termination.
-    // Multiwindow devices restore each window independently through SceneStorage.
-    private static let phoneResumeKey = "backgroundPhoneLibrary"
-
-    private var usesPhoneResumeState: Bool {
-        UIDevice.current.userInterfaceIdiom == .phone && !UIApplication.shared.supportsMultipleScenes
-    }
-
-    private func restorePhoneLibrary() {
-        guard usesPhoneResumeState,
-            let state = UserDefaults.standard.dictionary(forKey: Self.phoneResumeKey) as? [String: String]
-        else { return }
-        if let restored = state["category"].flatMap(LibraryCategory.init(rawValue:)) {
-            category = restored
-        }
-        if let restored = state["filter"].flatMap(SongFilter.init(rawValue:)) {
-            songFilter = restored
-        }
-        selectedSongID = state["song"].flatMap(catalog.song(id:))?.id
-    }
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #endif
 
-    private var library: some View {
+    var body: some View {
         NavigationStack(path: $path) {
-            LibraryList(category: category, searchText: searchText, songFilter: songFilter, selection: songSelection)
+            LibraryList(category: category, searchText: searchText, songFilter: songFilter, selection: $selection)
                 .navigationTitle(category == .songs ? songFilter.title : category.title)
                 .navigationDestination(for: LibraryRoute.self) { route in
                     if case .setlist(let setlistID) = route {
-                        SetlistView(setlistID: setlistID, selection: songSelection)
+                        SetlistView(setlistID: setlistID, selection: $selection)
                     } else {
-                        LibraryRouteView(route: route, selection: songSelection)
+                        LibraryRouteView(route: route, selection: $selection)
                     }
                 }
                 .searchable(
@@ -163,17 +119,7 @@ struct SplitRootView: View {
                 .toolbar {
                     if category == .songs {
                         ToolbarItem {
-                            Menu {
-                                Picker("Show", selection: $songFilter) {
-                                    ForEach(SongFilter.allCases) { filter in
-                                        Label(filter.title, systemImage: filter.systemImage)
-                                            .tag(filter)
-                                    }
-                                }
-                            } label: {
-                                Label("Filter", systemImage: "line.3.horizontal.decrease")
-                                    .symbolVariant(songFilter == .all ? .none : .circle.fill)
-                            }
+                            SongFilterMenu(filter: $songFilter)
                         }
                     }
                     #if os(iOS)
@@ -189,10 +135,53 @@ struct SplitRootView: View {
         .navigationSplitViewColumnWidth(min: 360, ideal: 400, max: 480)
     }
 
-    @ViewBuilder
-    private var detail: some View {
-        if let song = selectedSongID.flatMap(catalog.song(id:)) {
-            SheetView(song: song, navigation: navigation(from: song), sidebarVisibility: $columnVisibility)
+    private var searchPlacement: SearchFieldPlacement {
+        #if os(macOS)
+        .sidebar
+        #else
+        horizontalSizeClass == .regular ? .navigationBarDrawer(displayMode: .always) : .automatic
+        #endif
+    }
+}
+
+private struct SongFilterMenu: View {
+    @Binding var filter: SongFilter
+
+    var body: some View {
+        Menu {
+            Picker("Show", selection: $filter) {
+                ForEach(SongFilter.allCases) { filter in
+                    Label(filter.title, systemImage: filter.systemImage)
+                        .tag(filter)
+                }
+            }
+        } label: {
+            Label("Filter", systemImage: "line.3.horizontal.decrease")
+                .symbolVariant(filter == .all ? .none : .circle.fill)
+        }
+    }
+}
+
+/// The open song's lead sheet, which steps through the list the song was opened from.
+private struct OpenSongView: View {
+    @Binding var openSong: OpenSong
+    let category: LibraryCategory
+    let songFilter: SongFilter
+    let route: LibraryRoute?
+    let searchText: String
+    let sidebarVisibility: Binding<NavigationSplitViewVisibility>
+
+    @Environment(\.catalog) private var catalog
+    @Query private var favorites: [Favorite]
+    @Query private var setlists: [Setlist]
+
+    var body: some View {
+        if let song = openSong.songID.flatMap(catalog.song(id:)) {
+            SheetView(
+                song: song,
+                navigation: SongNavigation(from: song.id, in: openedFromSongs, openSong: $openSong),
+                sidebarVisibility: sidebarVisibility
+            )
         } else {
             ContentUnavailableView(
                 "Select a Song",
@@ -202,30 +191,13 @@ struct SplitRootView: View {
         }
     }
 
-    /// The selection as the library sets it, which also tells other devices.
-    private var songSelection: Binding<Song.ID?> {
-        Binding(
-            get: { selectedSongID },
-            set: { songID in
-                guard let songID else { return }
-                selectedSongID = songID
-                compactColumn = .detail
-                #if os(iOS)
-                watchConnectivity.sendSelectedSong(id: songID)
-                #endif
-                cloudSync.sendSelectedSong(id: songID)
-            }
-        )
-    }
-
     /// The songs of the list the open song was chosen from, in the order shown.
     private var openedFromSongs: [Song] {
-        if case .setlist(let setlistID)? = path.last {
-            let descriptor = FetchDescriptor<Setlist>(predicate: #Predicate { $0.id == setlistID })
-            let setlist = try? modelContext.fetch(descriptor).first
+        if case .setlist(let setlistID)? = route {
+            let setlist = setlists.first { $0.id == setlistID }
             return (setlist?.songIDs ?? []).compactMap(catalog.song(id:))
         }
-        if let route = path.last {
+        if let route {
             return route.songs(in: catalog)
         }
         switch category {
@@ -234,34 +206,115 @@ struct SplitRootView: View {
         case .albums, .artists, .singers, .writers, .setlists: return []
         }
     }
+}
 
-    private func navigation(from song: Song) -> SongNavigation {
-        let songs = openedFromSongs
-        guard let index = songs.firstIndex(where: { $0.id == song.id }) else {
-            return SongNavigation(previous: nil, next: nil)
+/// Reopens the song that was open when the window was last used.
+private struct RestoresOpenSong: ViewModifier {
+    @Binding var openSong: OpenSong
+    @Binding var category: LibraryCategory
+    @Binding var songFilter: SongFilter
+
+    @SceneStorage("selectedSongID") private var storedSongID: Song.ID?
+    #if os(iOS)
+    @Environment(\.catalog) private var catalog
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
+    #endif
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear {
+                openSong.songID = storedSongID
+                #if os(iOS)
+                restoreSingleWindowLibrary()
+                #endif
+                if openSong.songID != nil {
+                    openSong.compactColumn = .detail
+                }
+            }
+            .onChange(of: openSong.songID) { _, songID in
+                storedSongID = songID
+            }
+            #if os(iOS)
+        .onChange(of: scenePhase) { _, phase in
+            guard usesSingleWindowState else { return }
+            if phase == .background {
+                var state = ["category": category.rawValue, "filter": songFilter.rawValue]
+                state["song"] = openSong.songID
+                UserDefaults.standard.set(state, forKey: Self.singleWindowKey)
+            } else if phase == .active {
+                UserDefaults.standard.removeObject(forKey: Self.singleWindowKey)
+            }
         }
-        let selection = songSelection
-        func select(_ offset: Int) -> (() -> Void)? {
-            songs.indices.contains(index + offset) ? { selection.wrappedValue = songs[index + offset].id } : nil
+        .onChange(of: openSong.compactColumn) { _, column in
+            // Going back to the library on iPhone closes the song, so a relaunch doesn't reopen it.
+            if column == .sidebar, horizontalSizeClass == .compact {
+                openSong.songID = nil
+            }
         }
-        return SongNavigation(previous: select(-1), next: select(1))
+            #endif
     }
 
-    /// Shows a song selected on another device. Returns whether the selection changed.
-    @discardableResult
-    private func show(_ songID: Song.ID) -> Bool {
-        guard songID != selectedSongID, catalog.song(id: songID) != nil else { return false }
-        selectedSongID = songID
-        compactColumn = .detail
-        return true
+    #if os(iOS)
+    // iOS can relaunch the phone app with a fresh scene after background termination.
+    // Multiwindow devices restore each window independently through SceneStorage.
+    private static let singleWindowKey = "backgroundPhoneLibrary"
+
+    private var usesSingleWindowState: Bool {
+        !UIApplication.shared.supportsMultipleScenes
     }
 
-    private var searchPlacement: SearchFieldPlacement {
-        #if os(macOS)
-        .sidebar
-        #else
-        horizontalSizeClass == .regular ? .navigationBarDrawer(displayMode: .always) : .automatic
-        #endif
+    private func restoreSingleWindowLibrary() {
+        guard usesSingleWindowState,
+            let state = UserDefaults.standard.dictionary(forKey: Self.singleWindowKey) as? [String: String]
+        else { return }
+        if let restored = state["category"].flatMap(LibraryCategory.init(rawValue:)) {
+            category = restored
+        }
+        if let restored = state["filter"].flatMap(SongFilter.init(rawValue:)) {
+            songFilter = restored
+        }
+        openSong.songID = state["song"].flatMap(catalog.song(id:))?.id
+    }
+    #endif
+}
+
+/// Opens songs chosen outside the window: by Shortcuts, Siri, Spotlight or Handoff, and on other devices.
+private struct OpensRequestedSongs: ViewModifier {
+    @Binding var openSong: OpenSong
+
+    @Environment(\.catalog) private var catalog
+
+    private let cloudSync = CloudSyncManager.shared
+    private let songRequests = SongRequests.shared
+    #if os(iOS)
+    private let watchConnectivity = WatchConnectivityManager.shared
+    #endif
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: songRequests.pendingSongID, initial: true) { _, songID in
+                guard let songID else { return }
+                songRequests.pendingSongID = nil
+                openSong.choice = songID
+            }
+            .onContinueUserActivity(SongActivity.type) { activity in
+                if let songID = activity.userInfo?[SongActivity.songIDKey] as? String, catalog.song(id: songID) != nil {
+                    openSong.choice = songID
+                }
+            }
+            .onChange(of: cloudSync.selection) { _, selection in
+                if let selection {
+                    openSong.follow(selection.songID, in: catalog)
+                }
+            }
+            #if os(iOS)
+        .onChange(of: watchConnectivity.selection) { _, selection in
+            guard let songID = selection?.songID, openSong.follow(songID, in: catalog) else { return }
+            // Forward the watch's selection so an iPad following along sees it too.
+            cloudSync.sendSelectedSong(id: songID)
+        }
+            #endif
     }
 }
 #endif

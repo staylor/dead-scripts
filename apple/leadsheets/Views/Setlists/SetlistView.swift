@@ -7,9 +7,7 @@ import SwiftUI
 struct SetlistView: View {
     @Binding var selection: Song.ID?
 
-    @Environment(\.catalog) private var catalog
     @Query private var setlists: [Setlist]
-    @State private var isAddingSongs = false
 
     init(setlistID: Setlist.ID, selection: Binding<Song.ID?>) {
         _selection = selection
@@ -19,19 +17,27 @@ struct SetlistView: View {
     var body: some View {
         Group {
             if let setlist = setlists.first {
-                content(for: setlist)
+                SetlistSongs(setlist: setlist, selection: $selection)
             } else {
                 ContentUnavailableView("Setlist Deleted", systemImage: LibraryCategory.setlists.systemImage)
             }
         }
         .libraryBackBar(title: setlists.first?.name ?? "")
     }
+}
 
-    private func content(for setlist: Setlist) -> some View {
+private struct SetlistSongs: View {
+    let setlist: Setlist
+    @Binding var selection: Song.ID?
+
+    @Environment(\.catalog) private var catalog
+    @State private var isAddingSongs = false
+
+    var body: some View {
         // Songs removed from the catalog drop out, and reordering or deleting tidies them away.
         let songs = setlist.songIDs.compactMap(catalog.song(id:))
 
-        return List(selection: $selection) {
+        List(selection: $selection) {
             ForEach(songs) { song in
                 SongRow(song: song)
             }
@@ -88,25 +94,7 @@ private struct SongPicker: View {
             let songs = catalog.songs(matching: searchText)
             let addedIDs = Set(setlist.songIDs)
             List(songs) { song in
-                let isAdded = addedIDs.contains(song.id)
-                Button {
-                    if isAdded {
-                        setlist.songIDs.removeAll { $0 == song.id }
-                    } else {
-                        setlist.songIDs.append(song.id)
-                    }
-                } label: {
-                    HStack {
-                        SongRow(song: song)
-                        Spacer()
-                        Image(systemName: isAdded ? "checkmark.circle.fill" : "plus.circle")
-                            .foregroundStyle(.tint)
-                            .imageScale(.large)
-                    }
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isAdded ? .isSelected : [])
+                SongPickerRow(song: song, isAdded: addedIDs.contains(song.id), setlist: setlist)
             }
             .emptyState(isEmpty: songs.isEmpty, category: .songs, searchText: searchText)
             .searchable(text: $searchText, prompt: LibraryCategory.songs.searchPrompt)
@@ -125,6 +113,33 @@ private struct SongPicker: View {
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 520)
         #endif
+    }
+}
+
+private struct SongPickerRow: View {
+    let song: Song
+    let isAdded: Bool
+    let setlist: Setlist
+
+    var body: some View {
+        Button {
+            if isAdded {
+                setlist.songIDs.removeAll { $0 == song.id }
+            } else {
+                setlist.songIDs.append(song.id)
+            }
+        } label: {
+            HStack {
+                SongRow(song: song)
+                Spacer()
+                Image(systemName: isAdded ? "checkmark.circle.fill" : "plus.circle")
+                    .foregroundStyle(.tint)
+                    .imageScale(.large)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isAdded ? .isSelected : [])
     }
 }
 #endif

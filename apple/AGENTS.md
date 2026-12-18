@@ -41,5 +41,7 @@ swift format lint --recursive --strict .
 - Don't edit `seeds.json` or the files in `Sheets/pdfs` by hand. `pnpm apple` generates them from the Prisma database and iCloud Drive, using `Sheets/schema.json` to find each score, and the seed-integrity tests guard them.
 - Don't bundle album covers or artist photos. `ArtworkStore` fetches them from Apple Music by the Apple Music IDs on albums, artists and singers, which `pnpm apple-music` looks up.
 - New user data goes in `Models/UserData.swift`, keyed by song slug, with no unique constraints and a default for every property.
+- Keep a split view's column and an inspector's presentation in the view's own `@State`. On iOS 27.2 neither follows a binding into an `@Observable` object.
 - Give new list rows an accessibility identifier, and add a UI test for new navigation.
+- Keep the UI tests in XCTest. Under Swift Testing in Xcode 27.3, `waitForExistence` often gives up long before its timeout, so the converted tests fail at random.
 - UI tests also run on iPhone Duo, where the system stacks the bars' buttons in a column down the side. Find a bar button anywhere in the app, not inside `navigationBars` or `toolbars`.

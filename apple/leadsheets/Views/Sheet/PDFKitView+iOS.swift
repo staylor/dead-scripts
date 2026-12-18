@@ -17,6 +17,8 @@ extension PDFKitView {
             // Dark behind the bars in dark mode, where they keep white titles; the page itself stays white.
             pdfView.backgroundColor = .systemBackground
             pdfView.pageShadowsEnabled = false
+            // PDFKit's margins at the sides push the fitted page past the right edge. These keep only its gap between pages.
+            pdfView.pageBreakMargins = UIEdgeInsets(top: 4.75, left: 0, bottom: 4.75, right: 0)
             pdfView.barInsets = barInsets
             pdfView.show(PDFDocument(url: url))
             return pdfView

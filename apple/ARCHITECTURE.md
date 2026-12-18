@@ -15,7 +15,7 @@ apple/
 ├── leadsheets/             iPhone, iPad, Mac and Apple TV app (one multiplatform target)
 │   ├── LeadSheetsApp.swift          scenes, commands, app delegates
 │   ├── CarPlaySceneDelegate.swift
-│   ├── Models/UserData.swift        favorites and setlists (SwiftData)
+│   ├── Models/                      favorites and setlists (SwiftData), the open song
 │   ├── Services/                    ArtworkStore, CloudSyncManager, MusicPlayerService
 │   ├── Intents/                     App Intents, Spotlight, Handoff
 │   ├── Views/                       SplitRootView (iOS, macOS), TV/, Library/, Sheet/, Setlists/
@@ -30,7 +30,7 @@ apple/
 
 **The catalog** is read-only and bundled. `Catalog.bundled` decodes `seeds.json` once into value types keyed by slug. Songs carry the names they show in lists and their album's Apple Music ID, for its cover, and `Catalog` answers the relationship questions (an album's songs in track order, a person's credits). There is no primary artist: song and album descriptions identify their artist throughout the library, reader, CarPlay and system intents. Display names can repeat; artist, album and recording slugs remain globally unique. A singer and a writer with the same slug are the same `Person`. Data errors such as an unknown writer are collected in `Catalog.problems` rather than dropped: the app logs them, and the tests require there to be none.
 
-**User data** is favorites and setlists, in a SwiftData store of its own (`UserData.store`). They refer to songs by slug, so a new `seeds.json` never touches them. The models avoid unique constraints and give every property a default, so CloudKit sync could be added later. If the store can't open, the app falls back to an in-memory store instead of crashing.
+**User data** is favorites and setlists, in a SwiftData store of its own (`UserData.container`). They refer to songs by slug, so a new `seeds.json` never touches them. The models avoid unique constraints and give every property a default, so CloudKit sync could be added later. If the store can't open, the app falls back to an in-memory store instead of crashing.
 
 **Settings and window state** use `@AppStorage` (keep screen on, sync, show lyrics on the Mac) and `@SceneStorage` (category, song filter, open song). A single-window iPhone also saves the category, filter and song when it enters the background, so it can resume if iOS creates a fresh scene.
 
@@ -42,7 +42,8 @@ iPhone, iPad and Mac share `SplitRootView`, a two-column `NavigationSplitView`:
 - The **detail column** is `SheetView`: the PDF, a toolbar (Play, Lyrics, Favorite, Add to Setlist, Previous, Next), and `LyricsView`. On iPad and Mac the lyrics are an `.inspector` column, and on iPhone a sheet with detents. An iPhone in landscape moves the bottom bar's buttons to the top and puts the lyrics beside the sheet, hiding the sidebar of a large iPhone to make room.
 - On iPhone the split view collapses into a stack, and `preferredCompactColumn` moves to the sheet when a song is chosen.
 - `SheetPDFView`, a `PDFView` subclass on iOS and the Mac, fits the page to the column's width. When the column changes size, on rotation, as a Mac window resizes, or when the lyrics or sidebar open, it keeps the same part of the sheet at the top.
-- Previous and Next follow the list the song was opened from (`openedFromSongs`), so a setlist plays in order. Pedals that send arrow keys do the same, through key commands on iOS and `onKeyPress` on the Mac.
+- `OpenSong` is a window's open song and the column iPhone shows, and choosing a song through it also tells the watch and other devices. It is a value in `@State`: the split view doesn't follow a column that an `@Observable` object changes.
+- Previous and Next follow the list the song was opened from (`SongNavigation`), so a setlist plays in order. Pedals that send arrow keys do the same, through key commands on iOS and `onKeyPress` on the Mac.
 - `SongCommands` builds the Song menu from focused values, so it acts on the frontmost window.
 
 On tvOS, `TVRootView` uses a native tab bar for the categories and Search. Each tab hosts a SwiftUI navigation stack inside a UIKit view so the system can insert its transition snapshot. Albums are a grid of covers, and artists, singers and writers have grids of round photos. Each opens `TVRouteScreen` with the artwork beside the songs.

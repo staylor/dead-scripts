@@ -1,31 +1,29 @@
 import Foundation
 
+/// A verse or chorus: the lines between blank ones.
+public struct Stanza: Identifiable, Hashable, Sendable {
+    /// Its place in the song. Verses and lines repeat, so their words don't identify them.
+    public let id: Int
+    public let lines: [Line]
+
+    public struct Line: Identifiable, Hashable, Sendable {
+        /// Its place in the stanza.
+        public let id: Int
+        public let text: String
+
+        public var isChorusHeading: Bool {
+            text.hasPrefix("Chorus")
+        }
+    }
+}
+
 extension Song {
-    public var lyricLines: [String] {
+    public var stanzas: [Stanza] {
         lyrics.components(separatedBy: "\n")
-    }
-
-    /// Verses and choruses, split on blank lines.
-    public var lyricParagraphs: [[String]] {
-        var paragraphs: [[String]] = []
-        var current: [String] = []
-        for line in lyricLines {
-            if line.trimmingCharacters(in: .whitespaces).isEmpty {
-                if !current.isEmpty {
-                    paragraphs.append(current)
-                    current = []
-                }
-            } else {
-                current.append(line)
+            .split { $0.trimmingCharacters(in: .whitespaces).isEmpty }
+            .enumerated()
+            .map { index, lines in
+                Stanza(id: index, lines: lines.enumerated().map { Stanza.Line(id: $0, text: $1) })
             }
-        }
-        if !current.isEmpty {
-            paragraphs.append(current)
-        }
-        return paragraphs
-    }
-
-    public static func isChorusHeading(_ line: String) -> Bool {
-        line.hasPrefix("Chorus")
     }
 }

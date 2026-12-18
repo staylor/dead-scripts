@@ -6,19 +6,19 @@ import Testing
 struct CatalogTests {
     let catalog = Fixtures.catalog
 
-    @Test func songsAreSortedByTitle() {
+    @Test func `Songs are sorted by title`() {
         #expect(
             catalog.songs.map(\.title) == [
                 "Big Boss Man", "Box of Rain", "Friend of the Devil", "Morning Dew", "Ripple", "Sugaree",
             ])
     }
 
-    @Test func albumSongsFollowTrackOrder() throws {
+    @Test func `Album songs follow track order`() throws {
         let album = try #require(catalog.album(id: "american-beauty"))
         #expect(catalog.songs(on: album).map(\.id) == ["box-of-rain", "friend-of-the-devil", "ripple"])
     }
 
-    @Test func songsCarryTheirAlbumAndArtist() {
+    @Test func `Songs carry their album and artist`() {
         let ripple = Fixtures.song("ripple")
         #expect(ripple.albumTitle == "American Beauty")
         #expect(ripple.albumReleaseYear == 1970)
@@ -28,17 +28,17 @@ struct CatalogTests {
         #expect(ripple.singer?.appleMusicID == "30")
     }
 
-    @Test func artistIDFallsBackToASlugOfTheName() {
+    @Test func `Artist ID falls back to a slug of the name`() {
         #expect(catalog.artists.map(\.id) == ["grateful-dead", "jerry-garcia"])
     }
 
-    @Test func artistsListTheirAlbumsAndSongs() throws {
+    @Test func `Artists list their albums and songs`() throws {
         let garcia = try #require(catalog.artist(id: "jerry-garcia"))
         #expect(garcia.albumIDs == ["garcia"])
         #expect(catalog.songs(by: garcia).map(\.id) == ["sugaree"])
     }
 
-    @Test func emptyAppleMusicIDsAreTreatedAsMissing() {
+    @Test func `Empty Apple Music IDs are treated as missing`() {
         #expect(Fixtures.song("ripple").appleMusicID == "1")
         #expect(Fixtures.song("morning-dew").appleMusicID == nil)
         #expect(Fixtures.song("friend-of-the-devil").appleMusicID == nil)
@@ -46,17 +46,17 @@ struct CatalogTests {
         #expect(Fixtures.song("big-boss-man").albumAppleMusicID == nil)
     }
 
-    @Test func artworkCoversAlbumsArtistsAndPeople() {
+    @Test func `Artwork covers albums, artists and people`() {
         #expect(catalog.albumAppleMusicIDs == ["20"])
         #expect(catalog.artistAppleMusicIDs == ["10", "30", "31"])
         #expect(Fixtures.song("big-boss-man").singer?.appleMusicID == nil)
     }
 
-    @Test func coversAreFlagged() {
+    @Test func `Covers are flagged`() {
         #expect(catalog.songs.filter(\.isCover).map(\.id) == ["big-boss-man", "morning-dew"])
     }
 
-    @Test func singersAndWritersAreTheSamePeople() throws {
+    @Test func `Singers and writers are the same people`() throws {
         let garcia = try #require(Fixtures.song("ripple").singer)
         #expect(catalog.singers.map(\.id) == ["jerry-garcia", "phil-lesh", "pigpen"])
         #expect(catalog.songs(sungBy: garcia).map(\.id) == ["friend-of-the-devil", "morning-dew", "ripple", "sugaree"])
@@ -64,11 +64,11 @@ struct CatalogTests {
         #expect(Fixtures.song("ripple").credits.first { $0.role == .music }?.person.appleMusicID == "30")
     }
 
-    @Test func fixtureHasNoProblems() {
+    @Test func `Fixture has no problems`() {
         #expect(catalog.problems.isEmpty)
     }
 
-    @Test func unknownReferencesAreReportedButTheSongStillLoads() throws {
+    @Test func `Unknown references are reported but the song still loads`() throws {
         let seeds = """
             {
               "artists": [{ "name": "Grateful Dead", "albums": [{ "name": "Go to Heaven", "slug": "go-to-heaven", "songs": [

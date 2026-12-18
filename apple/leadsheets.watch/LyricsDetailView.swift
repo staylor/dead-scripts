@@ -7,24 +7,8 @@ struct LyricsDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(song.title)
-                        .font(.title3)
-                        .fontWeight(.bold)
-
-                    Text(song.artistName)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-
-                    Text(song.albumTitle)
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-
-                    Text(song.creditsText)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-                .padding(.bottom, 8)
+                LyricsHeader(title: song.title, artistName: song.artistName, albumTitle: song.albumTitle, credits: song.creditsText)
+                    .padding(.bottom, 8)
 
                 Divider()
 
@@ -43,5 +27,32 @@ struct LyricsDetailView: View {
         }
         .navigationTitle("Lyrics")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct LyricsHeader: View {
+    let title: String
+    let artistName: String
+    let albumTitle: String
+    let credits: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.title3)
+                .fontWeight(.bold)
+
+            Text(artistName)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            Text(albumTitle)
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+
+            Text(credits)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
     }
 }

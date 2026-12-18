@@ -209,9 +209,7 @@ final class CloudSyncManager {
         latestDate = incoming.date
         selection = incoming
         #if os(iOS)
-        if UIDevice.current.userInterfaceIdiom == .phone {
-            WatchConnectivityManager.shared.sendSelectedSong(id: incoming.songID)
-        }
+        WatchConnectivityManager.shared.sendSelectedSong(id: incoming.songID)
         #endif
         return true
     }

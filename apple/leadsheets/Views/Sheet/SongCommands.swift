@@ -8,12 +8,6 @@ extension FocusedValues {
     @Entry var songNavigation: SongNavigation?
 }
 
-/// Moves to the song before or after the open one, in the list it was opened from.
-struct SongNavigation {
-    let previous: (() -> Void)?
-    let next: (() -> Void)?
-}
-
 /// The Song menu on the Mac, and in the iPad menu bar and keyboard shortcut list.
 struct SongCommands: Commands {
     @FocusedValue(\.shownSong) private var song
@@ -22,19 +16,19 @@ struct SongCommands: Commands {
 
     var body: some Commands {
         CommandMenu("Song") {
-            PlayPauseCommand(song: song)
+            PlayPauseCommand(appleMusicID: song?.appleMusicID, title: song?.title ?? "")
 
             Button("Previous Song") {
-                navigation?.previous?()
+                navigation?.openPrevious()
             }
             .keyboardShortcut("[", modifiers: .command)
-            .disabled(navigation?.previous == nil)
+            .disabled(navigation?.hasPrevious != true)
 
             Button("Next Song") {
-                navigation?.next?()
+                navigation?.openNext()
             }
             .keyboardShortcut("]", modifiers: .command)
-            .disabled(navigation?.next == nil)
+            .disabled(navigation?.hasNext != true)
 
             Divider()
 
@@ -48,22 +42,22 @@ struct SongCommands: Commands {
 }
 
 private struct PlayPauseCommand: View {
-    let song: Song?
+    let appleMusicID: String?
+    let title: String
 
     private let player = MusicPlayerService.shared
 
     var body: some View {
-        let appleMusicID = song?.appleMusicID
         let isPlaying = appleMusicID.map(player.isPlayingSong) ?? false
         let isLoading = appleMusicID.map(player.isLoadingSong) ?? false
 
         Button(isPlaying ? "Pause" : "Play in Apple Music") {
-            guard let song, let appleMusicID else { return }
+            guard let appleMusicID else { return }
             if isPlaying {
                 player.pause()
             } else {
                 Task {
-                    await player.play(appleMusicID: appleMusicID, title: song.title)
+                    await player.play(appleMusicID: appleMusicID, title: title)
                 }
             }
         }

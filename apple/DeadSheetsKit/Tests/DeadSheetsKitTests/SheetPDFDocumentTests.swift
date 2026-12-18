@@ -5,13 +5,13 @@ import Testing
 @testable import DeadSheetsKit
 
 struct SheetPDFDocumentTests {
-    @Test func croppedAndRotatedPagesShareAReadingWidth() throws {
+    @Test func `Cropped and rotated pages share a reading width`() throws {
         let sheet = try openFixture()
         // The 80 × 80 crop is followed by a six-point gutter and a rotated 60 × 30 crop fitted to 80 × 40.
         #expect(sheet.size == CGSize(width: 80, height: 126))
     }
 
-    @Test func tilesDrawTheCorrectSideOfEachPageAndTheGutter() throws {
+    @Test func `Tiles draw the correct side of each page and the gutter`() throws {
         let sheet = try openFixture()
         // Draw a narrow tile spanning both pages, as well as a tile entirely inside the second page.
         let strip = try pixels(in: sheet, from: 30, height: 90)
