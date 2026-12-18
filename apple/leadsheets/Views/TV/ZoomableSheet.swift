@@ -40,15 +40,11 @@ final class SheetViewport {
 }
 
 /// A lead sheet drawn from its PDF, sharp at every zoom level.
-struct ZoomableSheet: View, Animatable {
-    let url: URL
+@Animatable
+struct ZoomableSheet: View {
+    @AnimatableIgnored let url: URL
     var magnification: CGFloat
-    let viewport: SheetViewport
-
-    var animatableData: CGFloat {
-        get { magnification }
-        set { magnification = newValue }
-    }
+    @AnimatableIgnored let viewport: SheetViewport
 
     var body: some View {
         SheetRepresentable(url: url, magnification: magnification, viewport: viewport)

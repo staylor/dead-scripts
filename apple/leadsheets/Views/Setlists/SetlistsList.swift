@@ -7,7 +7,6 @@ import SwiftUI
 struct SetlistsList: View {
     let searchText: String
 
-    @Environment(\.catalog) private var catalog
     @Environment(\.modelContext) private var context
     @Query(sort: \Setlist.createdAt, order: .reverse) private var setlists: [Setlist]
     @State private var isNaming = false
@@ -22,13 +21,7 @@ struct SetlistsList: View {
         List {
             ForEach(matches) { setlist in
                 NavigationLink(value: LibraryRoute.setlist(setlist.id)) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(setlist.name)
-                        Text(Counts.songs(setlist.songIDs.count { catalog.song(id: $0) != nil }))
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    .accessibilityElement(children: .combine)
+                    SetlistRow(setlist: setlist)
                 }
                 .accessibilityIdentifier("setlist-\(setlist.name)")
             }
@@ -62,6 +55,22 @@ struct SetlistsList: View {
             }
         }
         .newSetlistAlert(isPresented: $isNaming)
+    }
+}
+
+private struct SetlistRow: View {
+    let setlist: Setlist
+
+    @Environment(\.catalog) private var catalog
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(setlist.name)
+            Text(Counts.songs(setlist.songIDs.count { catalog.song(id: $0) != nil }))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

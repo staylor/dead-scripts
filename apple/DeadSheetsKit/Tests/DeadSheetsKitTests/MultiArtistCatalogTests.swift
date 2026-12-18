@@ -4,7 +4,7 @@ import Testing
 @testable import DeadSheetsKit
 
 struct MultiArtistCatalogTests {
-    @Test func sameTitlesKeepTheirArtistAndAlbumRelationships() throws {
+    @Test func `Same titles keep their artist and album relationships`() throws {
         let catalog = try makeCatalog()
         #expect(catalog.problems.isEmpty)
         #expect(catalog.songs.map(\.id) == ["harbor-home", "harbor-live-home", "northbound-home"])
@@ -18,13 +18,13 @@ struct MultiArtistCatalogTests {
         #expect(catalog.songs(on: hits).map(\.id) == ["northbound-home"])
     }
 
-    @Test func descriptionsIdentifyEveryArtistRegardlessOfCatalogSize() throws {
+    @Test func `Descriptions identify every artist regardless of catalog size`() throws {
         let catalog = try makeCatalog()
         #expect(catalog.song(id: "harbor-home")?.artistAndAlbum == "Harbor Trio · Greatest Hits")
         #expect(catalog.song(id: "northbound-home")?.artistAndAlbum == "Northbound · Greatest Hits")
     }
 
-    @Test func searchCanDisambiguateAnArtistAndTitleTogether() throws {
+    @Test func `Search can disambiguate an artist and title together`() throws {
         let catalog = try makeCatalog()
         #expect(catalog.songs(matching: "northbound home").map(\.id) == ["northbound-home"])
         #expect(catalog.songs(matching: "  HÁRBOR home  ").map(\.id) == ["harbor-home", "harbor-live-home"])
@@ -34,7 +34,7 @@ struct MultiArtistCatalogTests {
         #expect(catalog.songs(matching: " \n ").map(\.id) == catalog.songs.map(\.id))
     }
 
-    @Test func titleAndArtistMatchesRankAboveLyricMatches() throws {
+    @Test func `Title and artist matches rank above lyric matches`() throws {
         let catalog = try makeCatalog(seeds: Self.rankingSeeds)
         #expect(catalog.songs(matching: "harbor home").map(\.id) == ["harbor-home", "northbound-lanterns", "harbor-away"])
         #expect(catalog.songs(matching: "home").map(\.id) == ["harbor-home", "harbor-away", "northbound-lanterns"])
@@ -42,7 +42,7 @@ struct MultiArtistCatalogTests {
         #expect(catalog.covers(matching: "harbor home").map(\.id) == ["northbound-lanterns", "harbor-away"])
     }
 
-    @Test func lyricsCreditsAndAppleMusicAreOptional() throws {
+    @Test func `Lyrics, credits and Apple Music are optional`() throws {
         let catalog = try makeCatalog()
         let song = try #require(catalog.song(id: "northbound-home"))
         #expect(catalog.problems.isEmpty)
@@ -54,21 +54,21 @@ struct MultiArtistCatalogTests {
         #expect(catalog.artistAppleMusicIDs.isEmpty)
     }
 
-    @Test func artistsWithTheSameNameKeepDistinctStableIDs() throws {
+    @Test func `Artists with the same name keep distinct stable IDs`() throws {
         let catalog = try makeCatalog(seeds: Self.seeds.replacingOccurrences(of: "Northbound", with: "Harbor Trio"))
         #expect(catalog.problems.isEmpty)
         #expect(catalog.artists.map(\.name) == ["Harbor Trio", "Harbor Trio"])
         #expect(catalog.artists.map(\.id) == ["harbor", "northbound"])
     }
 
-    @Test func duplicateArtistIDsAreReportedInsteadOfCrashing() throws {
+    @Test func `Duplicate artist IDs are reported instead of crashing`() throws {
         let catalog = try makeCatalog(seeds: Self.seeds.replacingOccurrences(of: "\"slug\": \"northbound\"", with: "\"slug\": \"harbor\""))
         #expect(catalog.problems == ["Artist harbor appears more than once"])
         #expect(catalog.artists.count == 1)
         #expect(catalog.songs.map(\.id) == ["northbound-home"])
     }
 
-    @Test func duplicateAlbumIDsCannotMixSongsFromDifferentArtists() throws {
+    @Test func `Duplicate album IDs cannot mix songs from different artists`() throws {
         let catalog = try makeCatalog(
             seeds: Self.seeds.replacingOccurrences(of: "\"slug\": \"northbound-hits\"", with: "\"slug\": \"harbor-hits\""))
         #expect(catalog.problems == ["Album harbor-hits appears more than once"])
@@ -77,7 +77,7 @@ struct MultiArtistCatalogTests {
         #expect(catalog.song(id: "harbor-home") == nil)
     }
 
-    @Test func recordingSlugsMustStillBeGloballyUnique() throws {
+    @Test func `Recording slugs must still be globally unique`() throws {
         let catalog = try makeCatalog(
             seeds: Self.seeds.replacingOccurrences(of: "\"slug\": \"northbound-home\"", with: "\"slug\": \"harbor-home\""))
         #expect(catalog.problems == ["Song harbor-home appears more than once"])

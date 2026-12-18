@@ -4,7 +4,7 @@ import Testing
 @testable import DeadSheetsKit
 
 struct TitleSectionsTests {
-    @Test func accentedAndLowercaseTitlesFileUnderTheirBaseLetterInCatalogOrder() throws {
+    @Test func `Accented and lowercase titles file under their base letter in catalog order`() throws {
         let catalog = try makeCatalog(titles: ["Zebra", "Éxtasis", "eagle", "Echo", "1999"])
         let sections = catalog.songs.titleSections()
         #expect(sections.map(\.heading) == ["#", "E", "Z"])
@@ -12,14 +12,14 @@ struct TitleSectionsTests {
         #expect(sections[1].songs.map(\.title) == ["eagle", "Echo", "Éxtasis"])
     }
 
-    @Test func titlesWithoutALeadingLetterShareOneSection() throws {
+    @Test func `Titles without a leading letter share one section`() throws {
         let catalog = try makeCatalog(titles: ["Apple", "(Intro)", "1999"])
         let sections = catalog.songs.titleSections()
         #expect(sections.map(\.heading) == ["#", "A"])
         #expect(Set(sections[0].songs.map(\.title)) == ["(Intro)", "1999"])
     }
 
-    @Test func emptyListsHaveNoSections() {
+    @Test func `Empty lists have no sections`() {
         #expect([Song]().titleSections().isEmpty)
     }
 

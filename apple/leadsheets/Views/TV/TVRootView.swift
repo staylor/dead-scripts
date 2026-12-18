@@ -41,7 +41,7 @@ private struct TVTab: View {
 
     var body: some View {
         NavigationStack {
-            content
+            TVTabRoot(category: category, searchText: $searchText)
                 .navigationDestination(for: LibraryRoute.self) { route in
                     TVRouteScreen(route: route)
                 }
@@ -52,9 +52,14 @@ private struct TVTab: View {
                 }
         }
     }
+}
 
-    @ViewBuilder
-    private var content: some View {
+private struct TVTabRoot: View {
+    /// nil on the Search tab.
+    let category: LibraryCategory?
+    @Binding var searchText: String
+
+    var body: some View {
         if let category {
             switch category {
             case .albums:

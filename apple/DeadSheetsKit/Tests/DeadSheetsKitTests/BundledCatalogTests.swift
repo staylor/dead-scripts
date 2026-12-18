@@ -7,6 +7,9 @@ import Testing
 struct BundledCatalogTests {
     let catalog = Catalog.bundled
 
+    static let suppliedAppleMusicIDs =
+        Catalog.bundled.songs.compactMap(\.appleMusicID) + Catalog.bundled.albumAppleMusicIDs + Catalog.bundled.artistAppleMusicIDs
+
     static let appleDirectory = URL(filePath: #filePath)
         .deletingLastPathComponent()
         .deletingLastPathComponent()
@@ -19,24 +22,22 @@ struct BundledCatalogTests {
         return Set((contents ?? []).filter { $0.hasSuffix(".\(pathExtension)") })
     }
 
-    @Test func loadsWithoutProblems() {
+    @Test func `Loads without problems`() {
         #expect(!catalog.songs.isEmpty)
         #expect(catalog.problems == [])
     }
 
-    @Test func everySongHasASheet() {
-        for song in catalog.songs {
-            #expect(song.sheetFileName.hasSuffix(".pdf"), "\(song.id)")
-        }
+    @Test(arguments: Catalog.bundled.songs.map(\.sheetFileName))
+    func `Every song has a sheet`(fileName: String) {
+        #expect(fileName.hasSuffix(".pdf"))
     }
 
-    @Test func suppliedAppleMusicIDsAreValid() {
-        for id in catalog.songs.compactMap(\.appleMusicID) + catalog.albumAppleMusicIDs + catalog.artistAppleMusicIDs {
-            #expect(Int(id) != nil, "\(id) isn't an Apple Music catalog ID")
-        }
+    @Test(arguments: suppliedAppleMusicIDs)
+    func `Supplied Apple Music IDs are valid`(id: String) {
+        #expect(Int(id) != nil)
     }
 
-    @Test func schemaHasAScoreForEverySong() throws {
+    @Test func `Schema has a score for every song`() throws {
         let schema = try JSONDecoder().decode(
             [String: String].self,
             from: Data(contentsOf: Self.appleDirectory.appending(path: "Sheets/schema.json"))
@@ -46,7 +47,7 @@ struct BundledCatalogTests {
         #expect(Set(schema.keys).subtracting(songIDs).sorted() == [], "scores for songs that aren't in the catalog")
     }
 
-    @Test func everySongHasAPDFAndNothingElseDoes() {
+    @Test func `Every song has a PDF and nothing else does`() {
         let expected = Set(catalog.songs.map(\.sheetFileName))
         let pdfs = Self.files(in: "Sheets/pdfs", withExtension: "pdf")
         #expect(expected.subtracting(pdfs).sorted() == [], "missing from Sheets/pdfs")

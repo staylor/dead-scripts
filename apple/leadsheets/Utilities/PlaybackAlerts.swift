@@ -10,12 +10,12 @@ extension View {
 }
 
 private struct PlaybackAlerts: ViewModifier {
-    private let player = MusicPlayerService.shared
+    @Bindable private var player = MusicPlayerService.shared
     @Environment(\.openURL) private var openURL
 
     func body(content: Content) -> some View {
         content
-            .alert(isPresented: isShowingFailure, error: player.failure) { failure in
+            .alert(isPresented: $player.failure.isPresented, error: player.failure) { failure in
                 if failure.reason == .notAuthorized {
                     Button("Open Settings") {
                         if let url = Self.settingsURL {
@@ -33,21 +33,7 @@ private struct PlaybackAlerts: ViewModifier {
             } message: { failure in
                 Text(failure.failureReason ?? "")
             }
-            .musicSubscriptionOffer(isPresented: isShowingSubscriptionOffer, options: subscriptionOfferOptions)
-    }
-
-    private var isShowingFailure: Binding<Bool> {
-        Binding(
-            get: { player.failure != nil },
-            set: { if !$0 { player.failure = nil } }
-        )
-    }
-
-    private var isShowingSubscriptionOffer: Binding<Bool> {
-        Binding(
-            get: { player.subscriptionOfferSongID != nil },
-            set: { if !$0 { player.subscriptionOfferSongID = nil } }
-        )
+            .musicSubscriptionOffer(isPresented: $player.subscriptionOfferSongID.isPresented, options: subscriptionOfferOptions)
     }
 
     private var subscriptionOfferOptions: MusicSubscriptionOffer.Options {

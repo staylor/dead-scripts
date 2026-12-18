@@ -2,11 +2,22 @@ import DeadSheetsKit
 import SwiftUI
 
 struct SongRow: View {
-    let song: Song
+    private let id: Song.ID
+    private let title: String
+    private let subtitle: String
+    private let albumAppleMusicID: String?
+
+    /// Keeps only what the row shows: a `Song` also holds its lyrics, which SwiftUI would compare on every update.
+    init(song: Song) {
+        id = song.id
+        title = song.title
+        subtitle = song.artistAndAlbum
+        albumAppleMusicID = song.albumAppleMusicID
+    }
 
     var body: some View {
-        LibraryRow(id: "song-\(song.id)", title: song.title, subtitle: song.artistAndAlbum) {
-            ArtworkThumbnail(appleMusicID: song.albumAppleMusicID, placeholder: "music.note")
+        LibraryRow(id: "song-\(id)", title: title, subtitle: subtitle) {
+            ArtworkThumbnail(appleMusicID: albumAppleMusicID, placeholder: "music.note")
         }
     }
 }

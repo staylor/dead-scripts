@@ -2,22 +2,19 @@ import SwiftUI
 
 #if os(iOS) || os(macOS)
 struct SettingsView: View {
+    #if os(iOS)
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
-    @State private var showingICloudAlert = false
-    @AppStorage(SettingsKey.keepsScreenOn) private var keepsScreenOn = true
-
-    private let cloudSync = CloudSyncManager.shared
+    #endif
 
     var body: some View {
         #if os(macOS)
-        form
+        SettingsForm()
             .formStyle(.grouped)
             .frame(width: 420)
             .fixedSize(horizontal: false, vertical: true)
         #else
         NavigationStack {
-            form
+            SettingsForm()
                 .navigationTitle("Settings")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -30,8 +27,14 @@ struct SettingsView: View {
         }
         #endif
     }
+}
 
-    private var form: some View {
+private struct SettingsForm: View {
+    @Environment(\.openURL) private var openURL
+    @AppStorage(SettingsKey.keepsScreenOn) private var keepsScreenOn = true
+    @State private var sync = SyncSetting()
+
+    var body: some View {
         Form {
             Section {
                 Toggle("Keep Screen On", isOn: $keepsScreenOn)
@@ -40,7 +43,7 @@ struct SettingsView: View {
             }
 
             Section {
-                Toggle("Sync with Other Devices", isOn: syncBinding)
+                Toggle("Sync with Other Devices", isOn: $sync.isOn)
             } footer: {
                 Text("Songs you open appear on your other iPhone, iPad, Mac and Apple Watch signed in to the same iCloud account.")
             }
@@ -55,8 +58,10 @@ struct SettingsView: View {
                 Text("Lyrics are by the writers credited on each song. Album artwork and playback come from Apple Music.")
             }
         }
-        .task(disableSyncIfICloudIsUnavailable)
-        .alert("iCloud Required", isPresented: $showingICloudAlert) {
+        .task {
+            await sync.turnOffIfICloudIsUnavailable()
+        }
+        .alert("iCloud Required", isPresented: $sync.needsICloud) {
             Button("Open \(Self.settingsApp)") {
                 if let url = Self.iCloudSettingsURL {
                     openURL(url)
@@ -65,31 +70,6 @@ struct SettingsView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Sign in to iCloud in \(Self.settingsApp) to sync song selections across your devices.")
-        }
-    }
-
-    private var syncBinding: Binding<Bool> {
-        Binding(
-            get: { cloudSync.isEnabled },
-            set: { enable in
-                guard enable else {
-                    cloudSync.isEnabled = false
-                    return
-                }
-                Task {
-                    if await cloudSync.isAccountAvailable() {
-                        cloudSync.isEnabled = true
-                    } else {
-                        showingICloudAlert = true
-                    }
-                }
-            }
-        )
-    }
-
-    private func disableSyncIfICloudIsUnavailable() async {
-        if cloudSync.isEnabled, await !cloudSync.isAccountAvailable() {
-            cloudSync.isEnabled = false
         }
     }
 
@@ -110,6 +90,38 @@ struct SettingsView: View {
     private static let settingsApp = "Settings"
     private static let iCloudSettingsURL = URL(string: UIApplication.openSettingsURLString)
     #endif
+}
+
+/// Sync turns on only when this device is signed in to iCloud.
+@Observable
+private final class SyncSetting {
+    /// Set when someone who isn't signed in to iCloud tries to turn sync on.
+    var needsICloud = false
+
+    private let cloudSync = CloudSyncManager.shared
+
+    var isOn: Bool {
+        get { cloudSync.isEnabled }
+        set {
+            guard newValue else {
+                cloudSync.isEnabled = false
+                return
+            }
+            Task {
+                if await cloudSync.isAccountAvailable() {
+                    cloudSync.isEnabled = true
+                } else {
+                    needsICloud = true
+                }
+            }
+        }
+    }
+
+    func turnOffIfICloudIsUnavailable() async {
+        if cloudSync.isEnabled, await !cloudSync.isAccountAvailable() {
+            cloudSync.isEnabled = false
+        }
+    }
 }
 
 #Preview {

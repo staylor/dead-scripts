@@ -13,18 +13,7 @@ struct ContentView: View {
         NavigationStack(path: $path) {
             List(catalog.songs) { song in
                 NavigationLink(value: song) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(song.title)
-                            .font(.headline)
-
-                        Text(song.artistName)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-
-                        Text(song.albumTitle)
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
-                    }
+                    SongRow(title: song.title, artistName: song.artistName, albumTitle: song.albumTitle)
                 }
             }
             .navigationTitle("Songs")
@@ -43,6 +32,27 @@ struct ContentView: View {
             songOpenedFromPhone = songID
             WKInterfaceDevice.current().play(.notification)
             path = [song]
+        }
+    }
+}
+
+private struct SongRow: View {
+    let title: String
+    let artistName: String
+    let albumTitle: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.headline)
+
+            Text(artistName)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            Text(albumTitle)
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
         }
     }
 }

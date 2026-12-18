@@ -5,7 +5,7 @@ import SwiftUI
 /// A song's lead sheet, with playback and its lyrics.
 struct SheetView: View {
     let song: Song
-    var navigation = SongNavigation(previous: nil, next: nil)
+    let navigation: SongNavigation
     /// The split view's sidebar, which the lyrics push aside in landscape on a large iPhone.
     var sidebarVisibility: Binding<NavigationSplitViewVisibility> = .constant(.automatic)
 
@@ -13,7 +13,7 @@ struct SheetView: View {
     @AppStorage("showsLyrics") private var showsLyrics = true
     #else
     @State private var showsLyrics = false
-    @State private var shownLyricsPlacement = LyricsPlacement.sheet
+    @State private var latestLyricsPlacement = LyricsPlacement.sheet
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #endif
@@ -21,7 +21,7 @@ struct SheetView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            sheet
+            SheetPage(songID: song.id, url: song.sheetURL, fileName: song.sheetFileName)
             #if os(iOS)
             if showsLyrics, lyricsPlacement == .beside {
                 lyrics
@@ -95,10 +95,12 @@ struct SheetView: View {
         }
         #if os(iOS)
         .sheet(isPresented: showsLyrics(in: .sheet)) {
-            lyricsSheet
+            lyrics
+            .presentationDetents([.medium, .large])
+            .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         }
         .onChange(of: lyricsPlacement, initial: true) { _, placement in
-            shownLyricsPlacement = placement
+            latestLyricsPlacement = placement
         }
         .onChange(of: lyricsNeedTheSidebarsRoom, initial: true) { _, needRoom in
             guard needRoom else { return }
@@ -132,10 +134,6 @@ struct SheetView: View {
     }
 
     #if os(iOS)
-    private enum LyricsPlacement {
-        case inspector, sheet, beside
-    }
-
     /// An inspector column on iPad, a sheet under the music on iPhone, and beside the music when an iPhone is
     /// in landscape, where a sheet would cover it. Each placement has one presentation style: an inspector that
     /// changes between a sheet and a column as the device turns closes on iOS 26 and stays open on iOS 27.
@@ -149,19 +147,14 @@ struct SheetView: View {
         }
     }
 
-    private var lyricsSheet: some View {
-        lyrics
-            .presentationDetents([.medium, .large])
-            .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-    }
-
     /// A large iPhone in landscape shows the sidebar, and the lyrics beside the sheet need its room.
     private var lyricsNeedTheSidebarsRoom: Bool {
         showsLyrics && lyricsPlacement == .beside && horizontalSizeClass == .regular
     }
 
     /// Whether the lyrics are open in `placement`. A presentation that ends because the device turned and the
-    /// lyrics moved doesn't close them.
+    /// lyrics moved doesn't close them. The inspector doesn't follow a binding into an observable object, so this reads
+    /// the view's own state.
     private func showsLyrics(in placement: LyricsPlacement) -> Binding<Bool> {
         Binding(
             get: { showsLyrics && lyricsPlacement == placement },
@@ -172,7 +165,7 @@ struct SheetView: View {
                 }
                 // As an iPhone turns, the system can end the sheet before this view sees the new size class.
                 Task {
-                    if shownLyricsPlacement == .sheet {
+                    if latestLyricsPlacement == .sheet {
                         showsLyrics = false
                     }
                 }
@@ -183,30 +176,16 @@ struct SheetView: View {
 
     private var previousButton: some View {
         Button("Previous Song", systemImage: "chevron.backward") {
-            navigation.previous?()
+            navigation.openPrevious()
         }
-        .disabled(navigation.previous == nil)
+        .disabled(!navigation.hasPrevious)
     }
 
     private var nextButton: some View {
         Button("Next Song", systemImage: "chevron.forward") {
-            navigation.next?()
+            navigation.openNext()
         }
-        .disabled(navigation.next == nil)
-    }
-
-    @ViewBuilder
-    private var sheet: some View {
-        if let url = song.sheetURL {
-            PDFKitView(url: url)
-                .id(song.id)
-        } else {
-            ContentUnavailableView(
-                "Lead Sheet Missing",
-                systemImage: "doc.questionmark",
-                description: Text("“\(song.sheetFileName)” isn’t in this build.")
-            )
-        }
+        .disabled(!navigation.hasNext)
     }
 
     private var lyrics: some View {
@@ -226,10 +205,36 @@ struct SheetView: View {
     }
 }
 
+private struct SheetPage: View {
+    let songID: Song.ID
+    let url: URL?
+    let fileName: String
+
+    var body: some View {
+        if let url {
+            PDFKitView(url: url)
+                .id(songID)
+        } else {
+            ContentUnavailableView(
+                "Lead Sheet Missing",
+                systemImage: "doc.questionmark",
+                description: Text("“\(fileName)” isn’t in this build.")
+            )
+        }
+    }
+}
+
+#if os(iOS)
+private enum LyricsPlacement {
+    case inspector, sheet, beside
+}
+#endif
+
 #Preview {
-    if let song = Catalog.bundled.songs.first {
+    let songs = Catalog.bundled.songs
+    if let song = songs.first {
         NavigationStack {
-            SheetView(song: song)
+            SheetView(song: song, navigation: SongNavigation(from: song.id, in: songs, openSong: .constant(OpenSong())))
         }
     }
 }

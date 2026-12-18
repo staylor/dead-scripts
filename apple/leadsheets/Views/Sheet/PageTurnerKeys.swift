@@ -22,12 +22,12 @@ private struct PageTurnerKeys: ViewModifier {
         // their own arrow keys first.
         content.background {
             Group {
-                Button("Previous Song") { navigation.previous?() }
+                Button("Previous Song") { navigation.openPrevious() }
                     .keyboardShortcut(.leftArrow, modifiers: [])
-                    .disabled(navigation.previous == nil)
-                Button("Next Song") { navigation.next?() }
+                    .disabled(!navigation.hasPrevious)
+                Button("Next Song") { navigation.openNext() }
                     .keyboardShortcut(.rightArrow, modifiers: [])
-                    .disabled(navigation.next == nil)
+                    .disabled(!navigation.hasNext)
             }
             .hidden()
             .accessibilityHidden(true)
@@ -40,23 +40,19 @@ private struct PageTurnerKeys: ViewModifier {
             .focusEffectDisabled()
             .focused($isFocused)
             .onKeyPress(.leftArrow) {
-                run(navigation.previous)
+                guard navigation.hasPrevious else { return .ignored }
+                navigation.openPrevious()
+                return .handled
             }
             .onKeyPress(.rightArrow) {
-                run(navigation.next)
+                guard navigation.hasNext else { return .ignored }
+                navigation.openNext()
+                return .handled
             }
             .onAppear {
                 isFocused = true
             }
         #endif
     }
-
-    #if os(macOS)
-    private func run(_ action: (() -> Void)?) -> KeyPress.Result {
-        guard let action else { return .ignored }
-        action()
-        return .handled
-    }
-    #endif
 }
 #endif
