@@ -121,6 +121,7 @@ jobs:
     if: github.event_name != 'push' && needs.changes.outputs.apple == 'true'
     runs-on: xcode-27
     timeout-minutes: 45
+    continue-on-error: ${{ matrix.may-fail || false }}
     strategy:
       fail-fast: false
       matrix:
@@ -142,6 +143,9 @@ jobs:
             platform: iOS
             build: 23F77
             device: iPhone 17 Pro
+            # Runner image 20261216.0451 loses this runtime before the tests start, so for now a failure here doesn't
+            # fail CI. Remove this once it's fixed: https://github.com/actions/runner-images/issues/15374
+            may-fail: true
           - name: Apple TV, tvOS 26.5
             platform: tvOS
             build: 23L470
